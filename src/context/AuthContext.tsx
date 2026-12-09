@@ -1,18 +1,21 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
-import { UserProfile } from '../types';
-import { auth, isFirebaseConfigured } from '../config/firebase';
 import {
-  signInWithEmailAndPassword,
   createUserWithEmailAndPassword,
-  signInWithPopup,
   GoogleAuthProvider,
-  signOut as firebaseSignOut,
   onAuthStateChanged,
+  signInWithEmailAndPassword,
+  signInWithPopup,
+  signOut as firebaseSignOut,
 } from 'firebase/auth';
+import type { UserProfile } from '@shared/types';
+import { auth, isFirebaseConfigured } from '../config/firebase';
+
+const SANDBOX_USER_STORAGE_KEY = 'airota_sandbox_user_v2';
 
 interface AuthContextType {
   user: UserProfile | null;
   loading: boolean;
+  isSandboxMode: boolean;
   loginWithEmail: (email: string, pass: string) => Promise<void>;
   signupWithEmail: (email: string, pass: string) => Promise<void>;
   loginWithGoogle: () => Promise<void>;
@@ -21,199 +24,113 @@ interface AuthContextType {
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
-export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [user, setUser] = useState<UserProfile | null>(() => {
-    const saved = localStorage.getItem('airota_auth_user');
-    if (saved) {
-      try {
-        return JSON.parse(saved);
-      } catch {
-        return null;
-      }
-    }
+function readSandboxUser(): UserProfile | null {
+  try {
+    const raw = localStorage.getItem(SANDBOX_USER_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as UserProfile;
+    return parsed?.uid ? parsed : null;
+  } catch {
     return null;
-  });
-  const [loading, setLoading] = useState<boolean>(true);
+  }
+}
+
+export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const isSandboxMode = !isFirebaseConfigured || !auth;
+
+  const [user, setUser] = useState<UserProfile | null>(() =>
+    isSandboxMode ? readSandboxUser() : null
+  );
+  const [loading, setLoading] = useState<boolean>(!isSandboxMode);
 
   useEffect(() => {
-    if (isFirebaseConfigured && auth) {
-      const unsubscribe = onAuthStateChanged(auth, firebaseUser => {
-        if (firebaseUser) {
-          const profile: UserProfile = {
-            uid: firebaseUser.uid,
-            email: firebaseUser.email,
-            displayName: firebaseUser.displayName || firebaseUser.email?.split('@')[0] || 'Developer',
-          };
-          setUser(profile);
-          localStorage.setItem('airota_auth_user', JSON.stringify(profile));
-        } else {
-          const saved = localStorage.getItem('airota_auth_user');
-          if (saved) {
-            try {
-              const parsed = JSON.parse(saved);
-              // If it was a real Firebase account but Firebase Auth reports no active session, clear it
-              if (parsed && !parsed.uid?.startsWith('usr_')) {
-                setUser(null);
-                localStorage.removeItem('airota_auth_user');
-              }
-            } catch {
-              setUser(null);
-              localStorage.removeItem('airota_auth_user');
-            }
-          } else {
-            setUser(null);
-          }
-        }
-        setLoading(false);
-      });
-      return () => unsubscribe();
+    if (isSandboxMode || !auth) {
+      setLoading(false);
+      return;
+    }
+
+    const unsubscribe = onAuthStateChanged(auth, (firebaseUser) => {
+      if (firebaseUser) {
+        setUser({
+          uid: firebaseUser.uid,
+          email: firebaseUser.email,
+          displayName:
+            firebaseUser.displayName || firebaseUser.email?.split('@')[0] || 'Developer',
+        });
+      } else {
+        setUser(null);
+      }
+      setLoading(false);
+    });
+
+    return () => unsubscribe();
+  }, [isSandboxMode]);
+
+  const loginWithEmail = async (email: string, pass: string): Promise<void> => {
+    const cleanEmail = email.trim();
+    if (isSandboxMode || !auth) {
+      const profile: UserProfile = {
+        uid: `sandbox_${cleanEmail.toLowerCase().replace(/[^a-z0-9]/g, '_')}`,
+        email: cleanEmail,
+        displayName: cleanEmail.split('@')[0] || 'Developer',
+      };
+      localStorage.setItem(SANDBOX_USER_STORAGE_KEY, JSON.stringify(profile));
+      setUser(profile);
+      return;
+    }
+
+    const credential = await signInWithEmailAndPassword(auth, cleanEmail, pass);
+    setUser({
+      uid: credential.user.uid,
+      email: credential.user.email,
+      displayName:
+        credential.user.displayName || credential.user.email?.split('@')[0] || 'Developer',
+    });
+  };
+
+  const signupWithEmail = async (email: string, pass: string): Promise<void> => {
+    const cleanEmail = email.trim();
+    if (isSandboxMode || !auth) {
+      const profile: UserProfile = {
+        uid: `sandbox_${cleanEmail.toLowerCase().replace(/[^a-z0-9]/g, '_')}`,
+        email: cleanEmail,
+        displayName: cleanEmail.split('@')[0] || 'Developer',
+      };
+      localStorage.setItem(SANDBOX_USER_STORAGE_KEY, JSON.stringify(profile));
+      setUser(profile);
+      return;
+    }
+
+    const credential = await createUserWithEmailAndPassword(auth, cleanEmail, pass);
+    setUser({
+      uid: credential.user.uid,
+      email: credential.user.email,
+      displayName:
+        credential.user.displayName || credential.user.email?.split('@')[0] || 'Developer',
+    });
+  };
+
+  const loginWithGoogle = async (): Promise<void> => {
+    if (isSandboxMode || !auth) {
+      throw new Error('Google Sign-In requires Firebase configuration in .env.');
+    }
+
+    const provider = new GoogleAuthProvider();
+    const credential = await signInWithPopup(auth, provider);
+    setUser({
+      uid: credential.user.uid,
+      email: credential.user.email,
+      displayName: credential.user.displayName || credential.user.email?.split('@')[0] || 'Developer',
+    });
+  };
+
+  const logout = async (): Promise<void> => {
+    if (!isSandboxMode && auth) {
+      await firebaseSignOut(auth);
     } else {
-      setLoading(false);
-    }
-  }, []);
-
-  const loginWithEmail = async (email: string, pass: string) => {
-    setLoading(true);
-    try {
-      if (isFirebaseConfigured && auth) {
-        try {
-          const res = await signInWithEmailAndPassword(auth, email, pass);
-          const profile: UserProfile = {
-            uid: res.user.uid,
-            email: res.user.email,
-            displayName: res.user.displayName || email.split('@')[0],
-          };
-          setUser(profile);
-          localStorage.setItem('airota_auth_user', JSON.stringify(profile));
-          return;
-        } catch (fbErr: any) {
-          // If user doesn't exist yet, attempt automatic signup
-          if (
-            fbErr.code === 'auth/user-not-found' ||
-            fbErr.code === 'auth/invalid-credential' ||
-            fbErr.code === 'auth/invalid-login-credentials'
-          ) {
-            try {
-              const createRes = await createUserWithEmailAndPassword(auth, email, pass);
-              const profile: UserProfile = {
-                uid: createRes.user.uid,
-                email: createRes.user.email,
-                displayName: createRes.user.displayName || email.split('@')[0],
-              };
-              setUser(profile);
-              localStorage.setItem('airota_auth_user', JSON.stringify(profile));
-              return;
-            } catch (createErr: any) {
-              if (createErr.code === 'auth/email-already-in-use') {
-                throw fbErr;
-              }
-            }
-          }
-          // If project Auth provider is pending activation in console, allow login with entered email
-          if (
-            fbErr.code === 'auth/operation-not-allowed' ||
-            fbErr.code === 'auth/configuration-not-found' ||
-            fbErr.message?.includes('CONFIGURATION_NOT_FOUND')
-          ) {
-            const profile: UserProfile = {
-              uid: `usr_${Date.now().toString(36)}`,
-              email,
-              displayName: email.split('@')[0],
-            };
-            setUser(profile);
-            localStorage.setItem('airota_auth_user', JSON.stringify(profile));
-            return;
-          }
-          throw fbErr;
-        }
-      } else {
-        const profile: UserProfile = {
-          uid: `usr_${Date.now().toString(36)}`,
-          email,
-          displayName: email.split('@')[0],
-        };
-        setUser(profile);
-        localStorage.setItem('airota_auth_user', JSON.stringify(profile));
-      }
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const signupWithEmail = async (email: string, pass: string) => {
-    setLoading(true);
-    try {
-      if (isFirebaseConfigured && auth) {
-        try {
-          const res = await createUserWithEmailAndPassword(auth, email, pass);
-          const profile: UserProfile = {
-            uid: res.user.uid,
-            email: res.user.email,
-            displayName: email.split('@')[0],
-          };
-          setUser(profile);
-          localStorage.setItem('airota_auth_user', JSON.stringify(profile));
-          return;
-        } catch (fbErr: any) {
-          if (
-            fbErr.code === 'auth/operation-not-allowed' ||
-            fbErr.code === 'auth/configuration-not-found' ||
-            fbErr.message?.includes('CONFIGURATION_NOT_FOUND')
-          ) {
-            const profile: UserProfile = {
-              uid: `usr_${Date.now().toString(36)}`,
-              email,
-              displayName: email.split('@')[0],
-            };
-            setUser(profile);
-            localStorage.setItem('airota_auth_user', JSON.stringify(profile));
-            return;
-          }
-          throw fbErr;
-        }
-      } else {
-        const profile: UserProfile = {
-          uid: `usr_${Date.now().toString(36)}`,
-          email,
-          displayName: email.split('@')[0],
-        };
-        setUser(profile);
-        localStorage.setItem('airota_auth_user', JSON.stringify(profile));
-      }
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const loginWithGoogle = async () => {
-    setLoading(true);
-    try {
-      if (isFirebaseConfigured && auth) {
-        const provider = new GoogleAuthProvider();
-        const res = await signInWithPopup(auth, provider);
-        const profile: UserProfile = {
-          uid: res.user.uid,
-          email: res.user.email,
-          displayName: res.user.displayName,
-        };
-        setUser(profile);
-        localStorage.setItem('airota_auth_user', JSON.stringify(profile));
-      }
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const logout = async () => {
-    if (isFirebaseConfigured && auth) {
-      try {
-        await firebaseSignOut(auth);
-      } catch (err) {
-        console.warn('Error signing out of Firebase:', err);
-      }
+      localStorage.removeItem(SANDBOX_USER_STORAGE_KEY);
     }
     setUser(null);
-    localStorage.removeItem('airota_auth_user');
   };
 
   return (
@@ -221,6 +138,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       value={{
         user,
         loading,
+        isSandboxMode,
         loginWithEmail,
         signupWithEmail,
         loginWithGoogle,
@@ -232,10 +150,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   );
 };
 
-export const useAuth = () => {
+export function useAuth(): AuthContextType {
   const context = useContext(AuthContext);
   if (!context) {
     throw new Error('useAuth must be used within an AuthProvider');
   }
   return context;
-};
+}

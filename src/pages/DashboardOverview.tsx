@@ -1,68 +1,81 @@
-import React, { useState, useEffect } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { Link, useOutletContext } from 'react-router-dom';
-import { AppModel, ReleaseModel } from '../types';
+import type { ReleaseModel } from '@shared/types';
+import {
+  Activity,
+  ArrowRight,
+  DownloadCloud,
+  Layers,
+  Plus,
+  RotateCcw,
+  Smartphone,
+  Terminal,
+  UploadCloud,
+} from 'lucide-react';
 import { fetchReleases, rollbackRelease } from '../services/releasesService';
 import { formatBytes, timeAgo } from '../utils/formatters';
-import {
-  Layers,
-  UploadCloud,
-  DownloadCloud,
-  CheckCircle2,
-  Plus,
-  ArrowRight,
-  RotateCcw,
-  Terminal,
-  Activity,
-  Smartphone,
-} from 'lucide-react';
+import { useAuth } from '../context/AuthContext';
+import { useConfirm } from '../components/ui/ConfirmDialogProvider';
+import { useToast } from '../components/ui/ToastProvider';
+import type { DashboardOutletContext } from '../components/layout/DashboardLayout';
 import { CreateAppModal } from './CreateAppModal';
 import { NewReleaseModal } from './NewReleaseModal';
 
 export const DashboardOverview: React.FC = () => {
-  const { apps, refreshApps } = useOutletContext<{
-    apps: AppModel[];
-    refreshApps: () => void;
-  }>();
+  const { apps, refreshApps } = useOutletContext<DashboardOutletContext>();
+  const { user } = useAuth();
+  const { confirmAction } = useConfirm();
+  const { showToast } = useToast();
 
   const [releases, setReleases] = useState<ReleaseModel[]>([]);
   const [loading, setLoading] = useState(true);
   const [isCreateAppOpen, setIsCreateAppOpen] = useState(false);
   const [isNewReleaseOpen, setIsNewReleaseOpen] = useState(false);
-  const [actionMessage, setActionMessage] = useState<string | null>(null);
 
-  const loadReleases = async () => {
+  const loadReleases = useCallback(async () => {
+    if (!user) return;
     setLoading(true);
     try {
-      const data = await fetchReleases();
+      const data = await fetchReleases(user.uid);
       setReleases(data);
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Failed to load releases.', 'error');
     } finally {
       setLoading(false);
     }
-  };
+  }, [user, showToast]);
 
   useEffect(() => {
-    loadReleases();
-  }, []);
+    void loadReleases();
+  }, [loadReleases]);
 
   const totalDownloads = releases.reduce((sum, r) => sum + (r.downloadCount || 0), 0);
-  const activeReleases = releases.filter(r => r.status === 'active');
+  const activeReleases = releases.filter((r) => r.status === 'active');
 
-  const handleRollback = async (appId: string, releaseId: string) => {
-    if (confirm('Are you sure you want to rollback this release? It will immediately stop serving to devices.')) {
-      try {
-        await rollbackRelease(appId, releaseId);
-        setActionMessage(`Successfully rolled back release ${releaseId}`);
-        await loadReleases();
-        setTimeout(() => setActionMessage(null), 4000);
-      } catch (err: any) {
-        alert('Failed to rollback release: ' + err.message);
-      }
+  const handleRollback = async (release: ReleaseModel) => {
+    if (!user) return;
+    const confirmed = await confirmAction({
+      title: 'Rollback Release?',
+      description:
+        'Devices checking for updates will stop receiving this bundle and revert to the previous active release for the same platform.',
+      details: `${release.bundleFileName} • ${release.environmentId} • ${release.platform}`,
+      confirmLabel: 'Rollback Release',
+      tone: 'danger',
+    });
+
+    if (!confirmed) return;
+
+    try {
+      const res = await rollbackRelease(release.appId, release.id, user.uid);
+      showToast(res.message, 'success');
+      await loadReleases();
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Failed to rollback release.', 'error');
     }
   };
 
   return (
     <div className="space-y-8 animate-fade-in">
-      {/* Top Banner & Title */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h2 className="text-2xl font-extrabold text-slate-900 tracking-tight">Overview</h2>
@@ -73,6 +86,7 @@ export const DashboardOverview: React.FC = () => {
 
         <div className="flex items-center gap-2.5">
           <button
+            type="button"
             onClick={() => setIsCreateAppOpen(true)}
             className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white hover:bg-slate-50 border border-slate-300 text-slate-700 font-semibold text-xs transition-all shadow-sm"
           >
@@ -80,8 +94,10 @@ export const DashboardOverview: React.FC = () => {
             Add Application
           </button>
           <button
+            type="button"
             onClick={() => setIsNewReleaseOpen(true)}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-xs tracking-wide transition-all shadow-sm shadow-emerald-600/25"
+            disabled={apps.length === 0}
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-xs tracking-wide transition-all shadow-sm shadow-emerald-600/25 disabled:opacity-50"
           >
             <UploadCloud className="w-4 h-4" />
             Push OTA Update
@@ -89,18 +105,12 @@ export const DashboardOverview: React.FC = () => {
         </div>
       </div>
 
-      {actionMessage && (
-        <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs flex items-center gap-2 shadow-sm">
-          <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-600" />
-          <span>{actionMessage}</span>
-        </div>
-      )}
-
-      {/* Metrics Grid */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <div className="p-5 rounded-2xl bg-white border border-slate-200 shadow-sm">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Registered Apps</span>
+            <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
+              Registered Apps
+            </span>
             <div className="w-8 h-8 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center">
               <Layers className="w-4 h-4" />
             </div>
@@ -113,33 +123,43 @@ export const DashboardOverview: React.FC = () => {
 
         <div className="p-5 rounded-2xl bg-white border border-slate-200 shadow-sm">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Live Releases</span>
+            <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
+              Live Releases
+            </span>
             <div className="w-8 h-8 rounded-xl bg-teal-50 text-teal-700 flex items-center justify-center">
               <UploadCloud className="w-4 h-4" />
             </div>
           </div>
           <div className="mt-4 flex items-baseline gap-2">
-            <span className="text-3xl font-extrabold text-slate-900 font-mono">{activeReleases.length}</span>
+            <span className="text-3xl font-extrabold text-slate-900 font-mono">
+              {activeReleases.length}
+            </span>
             <span className="text-xs text-slate-500">across channels</span>
           </div>
         </div>
 
         <div className="p-5 rounded-2xl bg-white border border-slate-200 shadow-sm">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Updates Delivered</span>
+            <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
+              Updates Delivered
+            </span>
             <div className="w-8 h-8 rounded-xl bg-cyan-50 text-cyan-700 flex items-center justify-center">
               <DownloadCloud className="w-4 h-4" />
             </div>
           </div>
           <div className="mt-4 flex items-baseline gap-2">
-            <span className="text-3xl font-extrabold text-slate-900 font-mono">{totalDownloads.toLocaleString()}</span>
+            <span className="text-3xl font-extrabold text-slate-900 font-mono">
+              {totalDownloads.toLocaleString()}
+            </span>
             <span className="text-xs text-cyan-700 font-medium">downloads</span>
           </div>
         </div>
 
         <div className="p-5 rounded-2xl bg-white border border-slate-200 shadow-sm">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Deployment Keys</span>
+            <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
+              Deployment Keys
+            </span>
             <div className="w-8 h-8 rounded-xl bg-indigo-50 text-indigo-700 flex items-center justify-center">
               <Activity className="w-4 h-4" />
             </div>
@@ -153,7 +173,6 @@ export const DashboardOverview: React.FC = () => {
         </div>
       </div>
 
-      {/* Quick Access Tiles */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <Link
           to="/dashboard/apps"
@@ -167,7 +186,7 @@ export const DashboardOverview: React.FC = () => {
           </div>
           <h3 className="text-sm font-bold text-slate-900 mb-1">Manage Applications</h3>
           <p className="text-xs text-slate-500 leading-relaxed">
-            Configure package name suffixes (<code className="text-emerald-700 font-mono bg-slate-100 px-1 rounded">.dev</code>, <code className="text-emerald-700 font-mono bg-slate-100 px-1 rounded">.staging</code>), targets, and keys.
+            Configure package suffixes (<code className="text-emerald-700 font-mono bg-slate-100 px-1 rounded">.dev</code>, <code className="text-emerald-700 font-mono bg-slate-100 px-1 rounded">.staging</code>), targets, and keys.
           </p>
         </Link>
 
@@ -183,7 +202,7 @@ export const DashboardOverview: React.FC = () => {
           </div>
           <h3 className="text-sm font-bold text-slate-900 mb-1">REST API & CI/CD Keys</h3>
           <p className="text-xs text-slate-500 leading-relaxed">
-            Generate automation API tokens to push releases via GitHub Actions or Fastlane.
+            Generate SHA-256 hashed automation tokens and signed upload URLs for CI/CD.
           </p>
         </Link>
 
@@ -199,17 +218,18 @@ export const DashboardOverview: React.FC = () => {
           </div>
           <h3 className="text-sm font-bold text-slate-900 mb-1">Client SDK Integration</h3>
           <p className="text-xs text-slate-500 leading-relaxed">
-            Copy-pasteable React Native bundle URL loader for Android (<code className="text-teal-700 font-mono text-[11px] bg-slate-100 px-1 rounded">MainApplication.kt</code>) and iOS.
+            React Native 0.76+ New Architecture bundle loaders with SHA-256 verification.
           </p>
         </Link>
       </div>
 
-      {/* Recent Releases Section */}
       <div className="bg-white border border-slate-200 rounded-2xl p-6 shadow-sm">
         <div className="flex items-center justify-between mb-5">
           <div>
             <h3 className="text-base font-bold text-slate-900 tracking-tight">Recent Deployments</h3>
-            <p className="text-xs text-slate-500 mt-0.5">Most recent updates pushed to channels</p>
+            <p className="text-xs text-slate-500 mt-0.5">
+              Most recent updates pushed across your applications
+            </p>
           </div>
           <Link
             to="/dashboard/releases"
@@ -219,19 +239,26 @@ export const DashboardOverview: React.FC = () => {
           </Link>
         </div>
 
-        {releases.length === 0 ? (
+        {loading ? (
+          <div className="py-10 text-center text-xs text-slate-400">Loading recent releases...</div>
+        ) : releases.length === 0 ? (
           <div className="text-center py-12 border border-dashed border-slate-200 rounded-2xl">
             <UploadCloud className="w-8 h-8 text-slate-400 mx-auto mb-3" />
             <p className="text-sm font-semibold text-slate-800">No releases deployed yet</p>
             <p className="text-xs text-slate-500 mt-1 max-w-sm mx-auto">
-              Push your first React Native bundle update to start distributing instantly.
+              {apps.length === 0
+                ? 'Register your first React Native application, then push an OTA bundle.'
+                : 'Push your first React Native bundle update to start distributing instantly.'}
             </p>
             <button
-              onClick={() => setIsNewReleaseOpen(true)}
-              className="mt-4 inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 text-white font-semibold text-xs shadow-sm"
+              type="button"
+              onClick={() =>
+                apps.length === 0 ? setIsCreateAppOpen(true) : setIsNewReleaseOpen(true)
+              }
+              className="mt-4 inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-xs shadow-sm"
             >
               <Plus className="w-4 h-4" />
-              Push First Release
+              {apps.length === 0 ? 'Create First App' : 'Push First Release'}
             </button>
           </div>
         ) : (
@@ -251,8 +278,8 @@ export const DashboardOverview: React.FC = () => {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 font-medium">
-                {releases.slice(0, 5).map(rel => {
-                  const parentApp = apps.find(a => a.id === rel.appId);
+                {releases.slice(0, 5).map((rel) => {
+                  const parentApp = apps.find((a) => a.id === rel.appId);
                   return (
                     <tr key={rel.id} className="hover:bg-slate-50/80 transition-colors">
                       <td className="py-3.5 px-3">
@@ -284,7 +311,7 @@ export const DashboardOverview: React.FC = () => {
                             <div
                               className="h-full bg-emerald-500 rounded-full"
                               style={{ width: `${rel.rolloutPercentage}%` }}
-                            ></div>
+                            />
                           </div>
                           <span className="font-mono text-slate-600">{rel.rolloutPercentage}%</span>
                         </div>
@@ -293,7 +320,7 @@ export const DashboardOverview: React.FC = () => {
                       <td className="py-3.5 px-3">
                         {rel.status === 'active' && (
                           <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200">
-                            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
+                            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
                             Active
                           </span>
                         )}
@@ -314,13 +341,14 @@ export const DashboardOverview: React.FC = () => {
                       </td>
 
                       <td className="py-3.5 px-3 font-mono font-semibold text-slate-900">
-                        {rel.downloadCount.toLocaleString()}
+                        {(rel.downloadCount || 0).toLocaleString()}
                       </td>
 
                       <td className="py-3.5 px-3 text-right">
                         {rel.status === 'active' ? (
                           <button
-                            onClick={() => handleRollback(rel.appId, rel.id)}
+                            type="button"
+                            onClick={() => void handleRollback(rel)}
                             title="Rollback release"
                             className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-rose-50 text-rose-700 hover:bg-rose-100 border border-rose-200 transition-all shadow-sm"
                           >
@@ -340,13 +368,12 @@ export const DashboardOverview: React.FC = () => {
         )}
       </div>
 
-      {/* Modals */}
       <CreateAppModal
         isOpen={isCreateAppOpen}
         onClose={() => setIsCreateAppOpen(false)}
         onCreated={() => {
           setIsCreateAppOpen(false);
-          refreshApps();
+          void refreshApps();
         }}
       />
 
@@ -356,7 +383,7 @@ export const DashboardOverview: React.FC = () => {
         apps={apps}
         onCreated={() => {
           setIsNewReleaseOpen(false);
-          loadReleases();
+          void loadReleases();
         }}
       />
     </div>

@@ -2,184 +2,166 @@
 
 <div align="center">
 
-[![Live Web App](https://img.shields.io/badge/Live%20Demo-airota--server--83921.web.app-4285F4?style=for-the-badge&logo=googlecloud&logoColor=white)](https://airota-server-83921.web.app)
+[![Live Web App](https://img.shields.io/badge/Live%20App-airota--server--83921.web.app-059669?style=for-the-badge&logo=firebase&logoColor=white)](https://airota-server-83921.web.app)
 [![React](https://img.shields.io/badge/React-19.0-61DAFB?style=for-the-badge&logo=react&logoColor=black)](https://react.dev/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.7-3178C6?style=for-the-badge&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
 [![Vite](https://img.shields.io/badge/Vite-6.1-646CFF?style=for-the-badge&logo=vite&logoColor=white)](https://vitejs.dev/)
 [![Tailwind CSS](https://img.shields.io/badge/Tailwind-3.4-38B2AC?style=for-the-badge&logo=tailwind-css&logoColor=white)](https://tailwindcss.com/)
 [![Firebase](https://img.shields.io/badge/Firebase-Functions_v2_%7C_Firestore_%7C_Storage-FFCA28?style=for-the-badge&logo=firebase&logoColor=black)](https://firebase.google.com/)
-[![Playwright](https://img.shields.io/badge/E2E%20Tests-46%20Passed-2EAD33?style=for-the-badge&logo=playwright&logoColor=white)](tests/e2e.mjs)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg?style=for-the-badge)](LICENSE)
 
 <br/>
 
-> 🌐 **Live Web Application & Management Dashboard:**  
+> **Live Web App & Control Center:**
 > ### **[https://airota-server-83921.web.app](https://airota-server-83921.web.app)**
 
-*Deploy critical bug fixes and features directly to your users' devices in seconds — without waiting days for Apple App Store or Google Play Store reviews.*
+*Deploy React Native JS bundles, Hermes bytecode, and visual assets in seconds — without waiting for Apple App Store or Google Play Store review cycles.*
 
 </div>
 
 ---
 
-## 📖 Table of Contents
+## Table of Contents
 
-- [Overview](#-overview)
-- [Key Features](#-key-features)
-- [Architecture](#-architecture)
-- [Project Structure](#-project-structure)
-- [Quick Start (Local Development)](#-quick-start-local-development)
-- [Deploying to Firebase](#-deploying-to-firebase)
-- [Automated Testing](#-automated-testing)
-- [REST API Reference](#-rest-api-reference)
-- [React Native Client Integration](#-react-native-client-integration)
-- [Security Architecture](#-security-architecture)
-- [License](#-license)
-
----
-
-## 🌟 Overview
-
-**AirOTA** is an open-source, production-grade Over-The-Air (OTA) update platform designed specifically for **React Native 0.76+ (New Architecture compatible)**. Built on a modern serverless stack (**Firebase Hosting, Cloud Functions v2, Cloud Firestore, and Cloud Storage**), AirOTA provides:
-
-1. **Instant Updates**: Push JavaScript and asset updates to iOS and Android devices dynamically.
-2. **Semver Protection**: Target specific native binary versions (e.g. `^1.0.0`, `1.2.0`) to prevent incompatible JS from breaking native bridges.
-3. **Phased Rollouts**: Mitigate risk by rolling out updates gradually (10% to 100%) using deterministic client device bucketing.
-4. **Instant 1-Click Rollback**: Immediately revert problematic releases and reactivate the previous stable bundle.
-5. **CI/CD Programmatic API**: Full REST API authenticated with hashed User API keys for GitHub Actions, Bitrise, or Fastlane.
-6. **Built-in Mobile Simulator**: Test update check logic, payload responses, and downloads directly in the browser before deploying.
+- [Overview](#overview)
+- [Key Features](#key-features)
+- [Architecture](#architecture)
+- [Project Structure](#project-structure)
+- [Quick Start (Local Development)](#quick-start-local-development)
+- [Deploying to Firebase](#deploying-to-firebase)
+- [Verification & Automated Testing](#verification--automated-testing)
+- [REST API Reference](#rest-api-reference)
+- [React Native 0.76+ Client Integration](#react-native-076-client-integration)
+- [Security Architecture](#security-architecture)
+- [License](#license)
 
 ---
 
-## 🚀 Key Features
+## Overview
+
+**AirOTA v2.0** is an open-source, multi-tenant Over-The-Air (OTA) update platform built for **React Native 0.76+ (New Architecture & Hermes compatible)** and powered by **Firebase Hosting, Cloud Functions v2, Cloud Firestore, Firebase Auth, and Cloud Storage**.
+
+1. **Instant JS & Asset Delivery**: Ship Metro JS bundles, `.hbc` Hermes bytecode, and zipped asset archives directly to devices.
+2. **O(1) Deployment Key Lookup**: Client update checks resolve `deploymentKey` directly via an indexed `deployment_keys` collection instead of scanning applications.
+3. **Semver Binary Protection**: Gate releases with strict `semver` ranges (`1.0.0`, `^1.2.0`, `>=2.0.0`) validated identically across the UI, shared schemas, and backend API.
+4. **Phased Rollouts (`1%–100%`)**: Gradually release updates using deterministic SHA-256 device bucketing (`0–99`) with live pause/resume controls.
+5. **Platform-Safe Transactional Rollbacks**: Roll back faulty releases in one click, reactivating only the prior stable release for the matching app, environment, and platform.
+6. **CI/CD Signed Uploads & Hashed API Keys**: Generate SHA-256 hashed `ota_live_sec_*` keys with one-time reveal and request short-lived GCS v4 signed upload URLs (`POST /api/v1/apps/:appId/uploads/presign`).
+
+---
+
+## Key Features
 
 | Capability | Description |
 | :--- | :--- |
-| **Clean Light Theme UI** | Modern, responsive dashboard with mobile drawer navigation and fluid animations. |
-| **Secure Authentication** | Firebase Auth (Email/Password & Google OAuth) with protected dashboard routes. |
-| **Multi-App & Environments** | Organize apps with `Development`, `Staging`, and `Production` environments and live package suffixes (e.g., `com.company.app.staging`). |
-| **In-Browser SHA-256** | Automatic cryptographic checksum generation using the Web Crypto API on bundle upload. |
-| **Semver Targeting** | Strict binary version gating (`1.0.0`, `^1.2.0`, `>=2.0.0`) powered by `semver`. |
-| **Mandatory vs. Silent** | Force immediate reload on open or download in background for next cold start. |
-| **Deterministic Rollouts** | MD5 hash-based client device bucketing (`0-99`) for consistent percentage rollouts. |
-| **1-Click Rollback** | Disable an active release instantly and fallback to the last valid bundle. |
-| **Interactive Simulator** | Test update queries, query parameter inspection, and bundle downloading in-browser. |
-| **Interactive API Docs** | Live cURL generator with active origin and user API key injection. |
+| **Modern Light-Theme Console** | Clean light-mode UI (`bg-slate-50` / `bg-white`), interactive Hero OTA Decision Engine, `Ctrl/Cmd+K` Command Palette, toast notifications, and accessible confirmation modals. |
+| **Multi-App & Environments** | Organize apps with `Development`, `Staging`, `Production`, or custom environments, computed lowercase reverse-DNS package suffixes, and atomic deployment key rotation. |
+| **In-Browser Bundle Inspection** | Computes SHA-256 checksums via Web Crypto API and inspects `.zip` bundle archives with `jszip` prior to upload. |
+| **Semver & Rollout Controls** | Live semver match preview in the release wizard, `1%–100%` staged rollout slider, mandatory reload flag, and pause/resume toggles. |
+| **Interactive OTA Simulator** | Tests real `/api/v1/updates/check` and `/api/v1/updates/report` flows with a request inspector, rollout-bucket feedback, and crash-rollback simulation. |
+| **Single-Source Developer Docs** | Synchronized REST API and React Native 0.76+ (`ReactHost`, `AppDelegate.swift`, `useOtaUpdater.ts`) guides across landing, public `/docs`, and dashboard views. |
 
 ---
 
-## 🏗️ Architecture
+## Architecture
 
-```
-                                  +---------------------------+
-                                  |   Developer / CI/CD       |
-                                  |   (GitHub Actions/CLI)    |
-                                  +-------------+-------------+
-                                                |
-                            Push Release        |  User API Key
-                            (cURL / Dashboard)  v
-                                  +-------------+-------------+
-                                  |    AirOTA REST API        |
-                                  |  (Firebase Functions v2)  |
-                                  +------+-------------+------+
-                                         |             |
-                         Save Metadata   |             | Upload Bundle
-                                         v             v
-                              +----------+----+   +----+-------------+
-                              | Cloud         |   | Cloud Storage    |
-                              | Firestore DB  |   | (Global CDN)     |
-                              +---------------+   +----+-------------+
-                                                       ^
-                         Check for Updates             | Download Bundle
-                         (?deploymentKey=...)          |
-                                         |             |
-                                  +------+-------------+------+
-                                  | React Native Mobile App   |
-                                  |   (iOS & Android)         |
-                                  +---------------------------+
+```text
+  +-----------------------------+          +------------------------------------+
+  |   Developer / CI/CD         |          |  React Native App (0.76+ / Hermes) |
+  | (Dashboard / GitHub Actions)|          |  MainApplication.kt / AppDelegate  |
+  +--------------+--------------+          +------------------+-----------------+
+                 |                                            |
+   Presign + Push| (Hashed User API Key                       | GET /api/v1/updates/check
+   or ID Token   |  or Firebase ID Token)                     | POST /api/v1/updates/report
+                 v                                            v
+  +--------------+--------------------------------------------+-----------------+
+  |                   AirOTA REST API (Firebase Cloud Functions v2)             |
+  |  • Zod request validation      • Owner-verified app/release middleware      |
+  |  • O(1) deployment_keys lookup • SHA-256 rollout bucketing & semver match   |
+  +--------------+--------------------------------------------+-----------------+
+                 |                                            |
+                 v                                            v
+  +--------------+--------------+          +------------------+-----------------+
+  |       Cloud Firestore       |          |        Firebase Cloud Storage      |
+  | apps, deployment_keys,      |          | /bundles/{appId}/{releaseId}/...   |
+  | releases, api_keys (hashed) |          | (100 MB limit, owner-only writes)  |
+  +-----------------------------+          +------------------------------------+
 ```
 
 ---
 
-## 📦 Project Structure
+## Project Structure
 
-```
+```text
 react-native-ota-server/
-├── index.html                   # HTML Entry Point
-├── package.json                 # Web App dependencies (React 19, Vite 6, Tailwind CSS)
-├── vite.config.ts               # Vite configuration with path aliases
-├── tailwind.config.js           # Tailwind CSS design system configuration
-├── firebase.json                # Firebase Hosting rewrites & Cloud Functions configuration
-├── firestore.rules              # Multi-tenant Firestore Security Rules
-├── storage.rules                # Cloud Storage Security Rules
-├── src/
-│   ├── main.tsx                 # React DOM mount
-│   ├── App.tsx                  # React Router 7 routes & protected layouts
-│   ├── config/
-│   │   └── firebase.ts          # Firebase Client SDK initialization
-│   ├── types/
-│   │   └── index.ts             # TypeScript domain definitions (App, Release, Env, API Key)
-│   ├── services/
-│   │   ├── appsService.ts       # Application CRUD & environment key generation
-│   │   ├── releasesService.ts   # Release deployment, bundle uploads & rollback
-│   │   ├── apiKeysService.ts    # User API Key generation & deletion
-│   │   └── mockData.ts          # Local storage fallback layer
-│   ├── context/
-│   │   └── AuthContext.tsx      # Firebase Auth provider & session persistence
-│   ├── components/
-│   │   ├── layout/              # Responsive Navbar, Sidebar, DashboardLayout
-│   │   └── ui/                  # Accessible Modals, Badges, Loaders
-│   ├── pages/
-│   │   ├── LandingPage.tsx      # Public landing page with features & architecture
-│   │   ├── LoginPage.tsx        # Sign-in & Sign-up with password visibility toggle
-│   │   ├── DashboardOverview.tsx# Analytics metrics, active apps, recent releases
-│   │   ├── AppsListPage.tsx     # App management & environment cards
-│   │   ├── CreateAppModal.tsx   # Modal for new apps with platform & suffix rules
-│   │   ├── AppDetailsPage.tsx   # Deep app inspection, deployment keys & history
-│   │   ├── NewReleaseModal.tsx  # Update upload modal with live SHA-256 verification
-│   │   ├── ReleasesListPage.tsx # Releases table with 1-click rollback & downloads
-│   │   ├── RestApiDocsPage.tsx  # Dynamic REST API documentation with live cURL builder
-│   │   ├── SdkGuidePage.tsx     # React Native native bridge & TypeScript integration
-│   │   └── SimulatorPage.tsx    # In-browser mobile device update simulator
-│   └── utils/
-│       ├── hash.ts              # Web Crypto API SHA-256 calculation
-│       └── formatters.ts        # Bytes, relative timestamps, date formatters
-├── functions/                   # Firebase Cloud Functions (Node.js REST API)
+├── firebase.json                     # Hosting rewrites (/api/** -> api) & rules config
+├── firestore.rules                   # Strict ownerId / ownsApp() Firestore security rules
+├── firestore.indexes.json            # Composite indexes for releases & analytics_events
+├── storage.rules                     # Owner-restricted bundle writes (100 MB max)
+├── package.json                      # Frontend scripts (typecheck, lint, test, build, test:e2e)
+├── eslint.config.js                  # Root TypeScript + React Hooks ESLint config
+├── packages/shared/src/              # Shared types, Zod schemas, and semver helpers
+│   ├── types.ts
+│   ├── schemas.ts
+│   ├── versioning.ts
+│   └── versioning.test.ts
+├── functions/                        # Firebase Cloud Functions v2 REST API
 │   ├── package.json
-│   ├── tsconfig.json
-│   └── src/
-│       └── index.ts             # Express REST API (Update checks, rollouts, rollbacks)
-└── tests/
-    └── e2e.mjs                  # Playwright E2E test suite (46 comprehensive assertions)
+│   ├── build.mjs                     # esbuild bundler for Cloud Functions + @shared/*
+│   ├── eslint.config.js
+│   ├── vitest.config.ts
+│   ├── src/
+│   │   ├── index.ts                  # onRequest export (`api`)
+│   │   ├── app.ts                    # Dependency-injected Express app
+│   │   ├── config/firebase.ts        # Firebase Admin SDK context
+│   │   ├── middleware/               # auth.ts (ID token + SHA-256 API keys), ownership.ts, validate.ts
+│   │   ├── routes/                   # updates.ts, apps.ts, releases.ts, apiKeys.ts
+│   │   └── utils/crypto.ts           # Key generation, SHA-256 hashing, rollout bucketing
+│   └── test/api.test.ts              # Supertest API & multi-tenant isolation tests
+├── src/
+│   ├── App.tsx                       # Router + ErrorBoundary, Toast, Confirm, Auth providers
+│   ├── config/firebase.ts            # Firebase Web SDK initialization
+│   ├── context/AuthContext.tsx       # Firebase Auth & Local Sandbox mode context
+│   ├── components/
+│   │   ├── auth/ProtectedRoute.tsx
+│   │   ├── layout/                   # Navbar.tsx, Sidebar.tsx, DashboardLayout.tsx
+│   │   └── ui/                       # Modal, CodeBlock, CommandPalette, Toast, ConfirmDialog, ErrorBoundary
+│   ├── features/docs/docsContent.ts  # Single-source API & RN 0.76+ SDK snippets
+│   ├── pages/                        # LandingPage, LoginPage, DashboardOverview, AppsListPage,
+│   │                                 # AppDetailsPage, ReleasesListPage, NewReleaseModal,
+│   │                                 # CreateAppModal, RestApiDocsPage, SdkGuidePage,
+│   │                                 # PublicDocsPage, SimulatorPage
+│   ├── services/                     # apiClient.ts, appsService.ts, releasesService.ts,
+│   │                                 # apiKeysService.ts, sandboxStore.ts
+│   └── utils/                        # bundleInspector.ts (JSZip), hash.ts (Web Crypto), formatters.ts
+└── tests/e2e.mjs                     # Playwright E2E test suite
 ```
 
 ---
 
-## ⚡ Quick Start (Local Development)
+## Quick Start (Local Development)
 
 ### 1. Prerequisites
-- **Node.js**: v18+ (Node 22 recommended)
-- **npm** or **yarn**
+- **Node.js**: v22+ (tested with Node 24)
+- **npm**: v10+
 - **Firebase CLI**: `npm install -g firebase-tools`
 
-### 2. Clone and Install
+### 2. Install Dependencies
 ```bash
-git clone https://github.com/ashutoshmishra3992/react-native-ota-server.git
-cd react-native-ota-server
-
-# Install frontend dependencies
+# Install frontend & shared test dependencies
 npm install
 
 # Install Cloud Functions dependencies
 cd functions && npm install && cd ..
 ```
 
-### 3. Environment Configuration
-Copy `.env.example` to `.env`:
+### 3. Environment Configuration (Optional for Local Sandbox)
+- **Local Sandbox Mode**: If `.env` is omitted, the frontend automatically runs in a clearly badged **Local Sandbox Mode** backed by browser `localStorage`—useful for UI exploration and E2E verification without Firebase credentials.
+- **Connected Firebase Mode**: Copy `.env.example` to `.env` and fill in your Firebase Web App credentials:
 ```bash
 cp .env.example .env
 ```
-Fill in your Firebase project credentials in `.env`:
+
 ```env
 VITE_FIREBASE_API_KEY=AIzaSy...
 VITE_FIREBASE_AUTH_DOMAIN=your-project.firebaseapp.com
@@ -193,186 +175,164 @@ VITE_FIREBASE_APP_ID=1:123456789012:web:abcdef123456
 ```bash
 npm run dev
 ```
-Open [http://localhost:3000](http://localhost:3000) in your browser.
+Open [http://localhost:3000](http://localhost:3000).
 
 ---
 
-## 🔥 Deploying to Firebase
+## Deploying to Firebase
 
-### 1. Select Firebase Project
+### 1. Select Project
 ```bash
 firebase login
-firebase use --add <your-project-id>
+firebase use <your-project-id>
 ```
 
 ### 2. Build and Deploy
 ```bash
-# Build the React frontend
+# Build React frontend (dist/)
 npm run build
 
-# Build the Cloud Functions backend
+# Typecheck, bundle @shared/*, and build Cloud Functions (functions/lib/index.js)
 cd functions && npm run build && cd ..
 
-# Deploy Hosting, Functions, Firestore rules, and Storage rules
+# Deploy Hosting, Cloud Functions v2, Firestore rules/indexes, and Storage rules
 firebase deploy
 ```
 
-Once deployment finishes, your endpoints are live:
-- **Web App**: `https://<your-project-id>.web.app`
-- **Mobile Update Endpoint**: `https://<your-project-id>.web.app/api/v1/updates/check`
-
 ---
 
-## 🧪 Automated Testing
+## Verification & Automated Testing
 
-AirOTA includes a comprehensive end-to-end test suite built with **Playwright**, testing real workflows against the live or local deployment:
+### Unit, Lint, Typecheck & API Integration Tests
+```bash
+# Frontend + shared schemas (typecheck, ESLint, Vitest, Vite build)
+npm run typecheck && npm run lint && npm test && npm run build
 
-- Authentication flows (Sign-up, Sign-in, Route Guards)
-- App creation with platform constraints and lowercase package rules
-- Bundle uploading with live in-browser SHA-256 calculation
-- Semver validation and staged rollout verification
-- Mobile simulator query resolution and bundle downloads
-- 1-Click Rollback behavior
+# Cloud Functions backend (typecheck, ESLint, Supertest API tests, esbuild)
+cd functions && npm run typecheck && npm run lint && npm test && npm run build
+```
 
-Run the test suite:
+### Playwright End-to-End Tests
+Run against a local `vite preview` server (in Local Sandbox mode when `.env` is absent) or pass `E2E_BASE_URL`:
 ```bash
 npm run test:e2e
 ```
 
 ---
 
-## 📡 REST API Reference
+## REST API Reference
 
-Authenticate requests using `Authorization: Bearer <OTA_API_KEY>` or `X-API-Key: <OTA_API_KEY>`.
+All management endpoints require `Authorization: Bearer <TOKEN>` or `X-API-Key: <OTA_API_KEY>` (accepting either a Firebase ID token or a generated `ota_live_sec_*` User API Key).
 
-### 1. Mobile Client Update Check (Public)
-Mobile apps query this endpoint on cold start or app resume:
+| Method | Endpoint | Auth | Purpose |
+| :--- | :--- | :--- | :--- |
+| `GET` | `/api/v1/health` | Public | Service health check |
+| `GET` | `/api/v1/updates/check` | `deploymentKey` | Check for compatible OTA updates (`appVersion`, `platform`, `currentHash`, `deviceId`) |
+| `POST` | `/api/v1/updates/report` | Public (validated `releaseId`) | Report telemetry (`check`, `download_start`, `download_success`, `applied`, `failed_rollback`) |
+| `GET` | `/api/v1/apps` | Bearer / API Key | List owned applications |
+| `POST` | `/api/v1/apps` | Bearer / API Key | Create app + atomic `deployment_keys` records |
+| `GET` / `PATCH` / `DELETE` | `/api/v1/apps/:appId` | Owner | Inspect, update, or delete app and its deployment keys |
+| `POST` | `/api/v1/apps/:appId/environments` | Owner | Add environment channel |
+| `POST` | `/api/v1/apps/:appId/environments/:envId/rotate-key` | Owner | Atomically rotate an environment's `deploymentKey` |
+| `DELETE` | `/api/v1/apps/:appId/environments/:envId` | Owner | Delete non-final environment |
+| `GET` / `POST` | `/api/v1/apps/:appId/releases` | Owner | List or publish OTA releases |
+| `POST` | `/api/v1/apps/:appId/uploads/presign` | Owner | Request short-lived GCS v4 signed `PUT` URL for CI/CD uploads |
+| `PATCH` | `/api/v1/apps/:appId/releases/:releaseId` | Owner | Update rollout (`1–100`), status (`active`/`disabled`), or notes |
+| `POST` | `/api/v1/apps/:appId/releases/:releaseId/rollback` | Owner | Transactionally roll back and reactivate prior same-platform release |
+| `GET` / `POST` | `/api/v1/api-keys` | Bearer / API Key | List masked keys or generate a new SHA-256 hashed key |
+| `DELETE` | `/api/v1/api-keys/:keyId` | Owner | Revoke an API key |
+
+### Example: CI/CD Presigned Upload & Release
 ```bash
-curl -X GET "https://<your-project-id>.web.app/api/v1/updates/check?deploymentKey=dep_prod_abc123&appVersion=1.0.0&platform=android&currentHash=&deviceId=device-uuid-99"
-```
-
-**Response (Update Available):**
-```json
-{
-  "isAvailable": true,
-  "updateId": "rel_abc123456",
-  "downloadUrl": "https://storage.googleapis.com/.../index.android.bundle",
-  "bundleHash": "9f83c605d84a8ec9d01f8da7a762d050c97d...",
-  "bundleSize": 1420100,
-  "isMandatory": true,
-  "targetAppVersion": "1.0.0",
-  "releaseNotes": "Critical hotfix for payment crash",
-  "createdAt": 1715423000000
-}
-```
-
-### 2. Push Release (CI/CD Pipeline)
-```bash
-curl -X POST "https://<your-project-id>.web.app/api/v1/apps/<APP_ID>/releases" \
-  -H "Authorization: Bearer <OTA_API_KEY>" \
+# 1. Request signed GCS upload URL
+PRESIGN=$(curl -s -X POST "https://<your-project-id>.web.app/api/v1/apps/<APP_ID>/uploads/presign" \
+  -H "Authorization: Bearer $OTA_API_KEY" \
   -H "Content-Type: application/json" \
-  -d '{
-    "environmentId": "production",
-    "platform": "android",
-    "targetAppVersion": "1.0.0",
-    "isMandatory": true,
-    "rolloutPercentage": 100,
-    "releaseNotes": "Performance improvements and crash fixes",
-    "bundleUrl": "https://storage.googleapis.com/.../bundle.zip",
-    "bundleHash": "9f83c605d84a8ec9d01f8da7a762d050c97d...",
-    "bundleSize": 1420100,
-    "bundleFileName": "index.android.bundle"
-  }'
-```
+  -d '{"fileName":"bundle.zip","contentType":"application/zip"}')
 
-### 3. Instant Rollback
-```bash
-curl -X POST "https://<your-project-id>.web.app/api/v1/apps/<APP_ID>/releases/<RELEASE_ID>/rollback" \
-  -H "Authorization: Bearer <OTA_API_KEY>"
+UPLOAD_URL=$(echo "$PRESIGN" | jq -r '.uploadUrl')
+PUBLIC_URL=$(echo "$PRESIGN" | jq -r '.publicUrl')
+
+# 2. Upload bundle archive directly to Cloud Storage
+curl -X PUT "$UPLOAD_URL" -H "Content-Type: application/zip" --upload-file bundle.zip
+
+# 3. Publish release metadata
+curl -X POST "https://<your-project-id>.web.app/api/v1/apps/<APP_ID>/releases" \
+  -H "Authorization: Bearer $OTA_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d "{
+    \"environmentId\": \"production\",
+    \"platform\": \"android\",
+    \"targetAppVersion\": \"^1.0.0\",
+    \"isMandatory\": true,
+    \"rolloutPercentage\": 25,
+    \"releaseNotes\": \"Hotfix release\",
+    \"bundleUrl\": \"$PUBLIC_URL\",
+    \"bundleHash\": \"$BUNDLE_HASH\",
+    \"bundleSize\": $BUNDLE_SIZE,
+    \"bundleFileName\": \"bundle.zip\"
+  }"
 ```
 
 ---
 
-## 📱 React Native Client Integration
+## React Native 0.76+ Client Integration
 
-### 1. Android (`MainApplication.kt`)
-In `android/app/src/main/java/.../MainApplication.kt`, override `getJSBundleFile()` to load the downloaded bundle if present:
+### 1. Android (`MainApplication.kt` — New Architecture / `ReactHost`)
 ```kotlin
-override fun getJSBundleFile(): String? {
-  val otaBundle = File(applicationContext.filesDir, "ota/latest.bundle")
-  return if (otaBundle.exists()) {
-    otaBundle.absolutePath
-  } else {
-    super.getJSBundleFile() // Fallback to assets://index.android.bundle
-  }
-}
-```
+override val reactNativeHost: ReactNativeHost =
+  object : DefaultReactNativeHost(this) {
+    override fun getPackages(): List<ReactPackage> = PackageList(this).packages
+    override fun getJSMainModuleName(): String = "index"
+    override fun getUseDeveloperSupport(): Boolean = BuildConfig.DEBUG
 
-### 2. iOS (`AppDelegate.mm`)
-In `ios/YourApp/AppDelegate.mm`, override `sourceURLForBridge:`:
-```objc
-- (NSURL *)sourceURLForBridge:(RCTBridge *)bridge {
-  NSArray *paths = NSSearchPathForDirectoriesInDomains(NSDocumentDirectory, NSUserDomainMask, YES);
-  NSString *otaPath = [[paths firstObject] stringByAppendingPathComponent:@"ota/latest.bundle"];
-
-  if ([[NSFileManager defaultManager] fileExistsAtPath:otaPath]) {
-    return [NSURL fileURLWithPath:otaPath];
-  }
-  return [[NSBundle mainBundle] URLForResource:@"main" withExtension:@"jsbundle"];
-}
-```
-
-### 3. React Native Hook (`useOtaUpdater.ts`)
-```typescript
-import { useEffect } from 'react';
-import { Platform } from 'react-native';
-import * as FileSystem from 'expo-file-system'; // or react-native-fs
-
-const OTA_ENDPOINT = 'https://<your-project-id>.web.app/api/v1/updates/check';
-const DEPLOYMENT_KEY = 'dep_prod_...';
-
-export function useOtaUpdater(appVersion: string, deviceId: string) {
-  useEffect(() => {
-    async function checkForUpdates() {
-      try {
-        const url = `${OTA_ENDPOINT}?deploymentKey=${DEPLOYMENT_KEY}&appVersion=${appVersion}&platform=${Platform.OS}&deviceId=${deviceId}`;
-        const res = await fetch(url);
-        const data = await res.json();
-
-        if (data.isAvailable && data.downloadUrl) {
-          const downloadDest = `${FileSystem.documentDirectory}ota/latest.bundle`;
-          await FileSystem.downloadAsync(data.downloadUrl, downloadDest);
-          
-          if (data.isMandatory) {
-            // Reload app immediately (e.g. using react-native-restart)
-          }
-        }
-      } catch (err) {
-        console.warn('OTA update check failed:', err);
-      }
+    override fun getJSBundleFile(): String? {
+      val otaBundle = File(filesDir, "ota/index.android.bundle")
+      return if (otaBundle.exists()) otaBundle.absolutePath else super.getJSBundleFile()
     }
 
-    checkForUpdates();
-  }, [appVersion, deviceId]);
+    override val isNewArchEnabled: Boolean = BuildConfig.IS_NEW_ARCHITECTURE_ENABLED
+    override val isHermesEnabled: Boolean = BuildConfig.IS_HERMES_ENABLED
+  }
+
+override val reactHost: ReactHost
+  get() = getDefaultReactHost(applicationContext, reactNativeHost)
+```
+
+### 2. iOS (`AppDelegate.swift` — Bridgeless)
+```swift
+override func bundleURL() -> URL? {
+#if DEBUG
+  return RCTBundleURLProvider.sharedSettings().jsBundleURL(forBundleRoot: "index")
+#else
+  let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first
+  if let otaURL = docs?.appendingPathComponent("ota/main.jsbundle"),
+     FileManager.default.fileExists(atPath: otaURL.path) {
+    return otaURL
+  }
+  return Bundle.main.url(forResource: "main", withExtension: "jsbundle")
+#endif
 }
 ```
 
----
-
-## 🔒 Security Architecture
-
-1. **Multi-Tenant Firestore Isolation**:
-   - Every application, release, and environment belongs to an owner (`ownerId`).
-   - `firestore.rules` enforces `request.auth.uid == resource.data.ownerId` on all write and read operations.
-2. **Application Default Credentials (ADC)**:
-   - Backend Cloud Functions run on Google Cloud IAM without hardcoding service account private keys or credentials.
-3. **Encrypted Client Integrity**:
-   - All uploaded release bundles are hashed with SHA-256 before deployment. Clients verify the hash upon download before swapping the bundle file.
-4. **CI/CD API Key Scoping**:
-   - Management endpoints require API keys generated from the authenticated dashboard. Keys are validated and matched to user tenant IDs.
+### 3. TypeScript Hook (`useOtaUpdater.ts`)
+See the complete hook with **SHA-256 verification before staging**, **`.zip` extraction**, safe download progress handling, and **`/api/v1/updates/report` telemetry** in the in-app **SDK Guide** (`/docs?tab=sdk` or `/dashboard/sdk-guide`) and [docsContent.ts](src/features/docs/docsContent.ts).
 
 ---
 
-## 📄 License
+## Security Architecture
 
-This project is licensed under the [MIT License](LICENSE). Built for modern React Native developers.
+1. **Multi-Tenant Isolation**:
+   - `apps`, `releases`, `api_keys`, `deployment_keys`, and `analytics_events` are scoped by `ownerId` / `userId` in [firestore.rules](firestore.rules).
+   - Every `/api/v1/apps/:appId/*` route runs `requireAuth` and `requireAppOwnership`, verifying `appData.ownerId === req.userId` and `releaseData.appId === appId`.
+   - [storage.rules](storage.rules) restricts writes under `/bundles/{appId}/{releaseId}/{fileName}` to the owner of `apps/{appId}` and caps uploads at 100 MB.
+2. **Hashed API Keys**:
+   - Secret keys (`ota_live_sec_*`) are never stored in plaintext; `api_keys` documents are keyed by their SHA-256 digest and display only `keyPrefix` after creation.
+3. **Client Bundle Integrity**:
+   - Bundles are hashed with SHA-256 before upload (Web Crypto API) and verified on the mobile client against `bundleHash` before extracting or activating.
+
+---
+
+## License
+
+Licensed under the [MIT License](LICENSE).

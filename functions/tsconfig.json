@@ -2,16 +2,19 @@
   "compilerOptions": {
     "module": "commonjs",
     "noImplicitReturns": true,
-    "noUnusedLocals": false,
-    "outDir": "lib",
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "noUncheckedIndexedAccess": true,
+    "noEmit": true,
     "sourceMap": true,
     "strict": true,
-    "target": "es2021",
+    "target": "es2022",
     "esModuleInterop": true,
-    "skipLibCheck": true
+    "skipLibCheck": true,
+    "baseUrl": ".",
+    "paths": {
+      "@shared/*": ["../packages/shared/src/*"]
+    }
   },
-  "compileOnSave": true,
-  "include": [
-    "src"
-  ]
+  "include": ["src", "../packages/shared/src"]
 }

@@ -1,164 +1,252 @@
-import React, { useState, useEffect } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useOutletContext, useSearchParams } from 'react-router-dom';
-import { AppModel, ReleaseModel } from '../types';
+import type { ReleaseModel } from '@shared/types';
+import {
+  Check,
+  Copy,
+  Download,
+  FileCode,
+  Filter,
+  Pause,
+  Play,
+  Plus,
+  RotateCcw,
+  Search,
+  UploadCloud,
+} from 'lucide-react';
 import { fetchReleases, rollbackRelease, updateRelease } from '../services/releasesService';
 import { formatBytes, formatDate, timeAgo } from '../utils/formatters';
+import { useAuth } from '../context/AuthContext';
+import { useConfirm } from '../components/ui/ConfirmDialogProvider';
+import { useToast } from '../components/ui/ToastProvider';
+import type { DashboardOutletContext } from '../components/layout/DashboardLayout';
 import { NewReleaseModal } from './NewReleaseModal';
-import {
-  UploadCloud,
-  RotateCcw,
-  Plus,
-  Filter,
-  FileCode,
-  Download,
-  Copy,
-  Check,
-  CheckCircle2,
-} from 'lucide-react';
 
 export const ReleasesListPage: React.FC = () => {
-  const { apps } = useOutletContext<{ apps: AppModel[] }>();
+  const { apps } = useOutletContext<DashboardOutletContext>();
+  const { user } = useAuth();
+  const { confirmAction } = useConfirm();
+  const { showToast } = useToast();
   const [searchParams] = useSearchParams();
 
   const [releases, setReleases] = useState<ReleaseModel[]>([]);
   const [loading, setLoading] = useState(true);
   const [isNewReleaseOpen, setIsNewReleaseOpen] = useState(searchParams.get('new') === 'true');
   const [copiedHash, setCopiedHash] = useState<string | null>(null);
-  const [toastMessage, setToastMessage] = useState<string | null>(null);
 
-  // Filters
+  const [searchQuery, setSearchQuery] = useState('');
   const [filterAppId, setFilterAppId] = useState<string>('all');
   const [filterEnv, setFilterEnv] = useState<string>('all');
   const [filterPlatform, setFilterPlatform] = useState<string>('all');
+  const [filterStatus, setFilterStatus] = useState<string>('all');
 
-  const loadReleases = async () => {
+  const loadReleases = useCallback(async () => {
+    if (!user) return;
     setLoading(true);
     try {
-      const data = await fetchReleases();
+      const data = await fetchReleases(user.uid);
       setReleases(data);
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Failed to load releases.', 'error');
     } finally {
       setLoading(false);
     }
-  };
+  }, [user, showToast]);
 
   useEffect(() => {
-    loadReleases();
-  }, []);
+    void loadReleases();
+  }, [loadReleases]);
 
-  const handleCopyHash = (hash: string) => {
-    navigator.clipboard.writeText(hash);
-    setCopiedHash(hash);
-    setTimeout(() => setCopiedHash(null), 2000);
-  };
-
-  const handleRollback = async (appId: string, releaseId: string) => {
-    if (confirm('Are you sure you want to rollback this release? Mobile clients will stop downloading this bundle.')) {
-      try {
-        await rollbackRelease(appId, releaseId);
-        setToastMessage(`Release successfully rolled back.`);
-        setTimeout(() => setToastMessage(null), 4000);
-        loadReleases();
-      } catch (err: any) {
-        alert('Failed to rollback release: ' + err.message);
-      }
-    }
-  };
-
-  const handleRolloutChange = async (releaseId: string, newPercentage: number) => {
+  const handleCopyHash = async (hash: string) => {
     try {
-      await updateRelease(releaseId, { rolloutPercentage: newPercentage });
-      setReleases(prev =>
-        prev.map(r => (r.id === releaseId ? { ...r, rolloutPercentage: newPercentage } : r))
-      );
-      setToastMessage(`Rollout updated to ${newPercentage}%.`);
-      setTimeout(() => setToastMessage(null), 3000);
-    } catch (err: any) {
-      alert('Failed to update rollout percentage: ' + err.message);
+      await navigator.clipboard.writeText(hash);
+      setCopiedHash(hash);
+      setTimeout(() => setCopiedHash(null), 1800);
+    } catch {
+      showToast('Clipboard access denied.', 'error');
     }
   };
 
-  // Extract unique environments dynamically from releases and apps
-  const availableEnvironments = Array.from(
-    new Set([
-      'development',
-      'staging',
-      'production',
-      ...releases.map(r => r.environmentId),
-      ...apps.flatMap(a => a.environments.map(e => e.id)),
-    ])
+  const handleRollback = async (release: ReleaseModel) => {
+    if (!user) return;
+    const prior = releases
+      .filter(
+        (r) =>
+          r.id !== release.id &&
+          r.appId === release.appId &&
+          r.environmentId === release.environmentId &&
+          r.platform === release.platform &&
+          r.createdAt < release.createdAt
+      )
+      .sort((a, b) => b.createdAt - a.createdAt)[0];
+
+    const confirmed = await confirmAction({
+      title: 'Rollback Release?',
+      description:
+        'Mobile devices will immediately stop receiving this bundle. Only releases targeting the same app, environment, and platform are eligible for reactivation.',
+      details: prior
+        ? `Reactivating: ${prior.bundleFileName} (${prior.targetAppVersion} • ${prior.platform})`
+        : `No prior ${release.platform} release found in ${release.environmentId}.`,
+      confirmLabel: 'Rollback Release',
+      tone: 'danger',
+    });
+    if (!confirmed) return;
+
+    try {
+      const res = await rollbackRelease(release.appId, release.id, user.uid);
+      showToast(res.message, 'success');
+      await loadReleases();
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Failed to rollback release.', 'error');
+    }
+  };
+
+  const handleTogglePause = async (release: ReleaseModel) => {
+    if (!user) return;
+    const nextStatus = release.status === 'active' ? 'disabled' : 'active';
+    try {
+      await updateRelease(release.appId, release.id, { status: nextStatus }, user.uid);
+      setReleases((prev) =>
+        prev.map((r) => (r.id === release.id ? { ...r, status: nextStatus } : r))
+      );
+      showToast(
+        nextStatus === 'disabled' ? 'Release paused.' : 'Release resumed.',
+        'success'
+      );
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Failed to update release status.', 'error');
+    }
+  };
+
+  const handleRolloutChange = async (release: ReleaseModel, newPercentage: number) => {
+    if (!user) return;
+    const previousPercentage = release.rolloutPercentage;
+    setReleases((prev) =>
+      prev.map((r) => (r.id === release.id ? { ...r, rolloutPercentage: newPercentage } : r))
+    );
+    try {
+      await updateRelease(
+        release.appId,
+        release.id,
+        { rolloutPercentage: newPercentage },
+        user.uid
+      );
+      showToast(`Rollout updated to ${newPercentage}%.`, 'success');
+    } catch (err) {
+      setReleases((prev) =>
+        prev.map((r) =>
+          r.id === release.id ? { ...r, rolloutPercentage: previousPercentage } : r
+        )
+      );
+      showToast(
+        err instanceof Error ? err.message : 'Failed to update rollout percentage.',
+        'error'
+      );
+    }
+  };
+
+  const availableEnvironments = useMemo(
+    () =>
+      Array.from(
+        new Set([
+          'development',
+          'staging',
+          'production',
+          ...releases.map((r) => r.environmentId),
+          ...apps.flatMap((a) => a.environments.map((e) => e.id)),
+        ])
+      ),
+    [releases, apps]
   );
 
-  const filteredReleases = releases.filter(r => {
-    if (filterAppId !== 'all' && r.appId !== filterAppId) return false;
-    if (filterEnv !== 'all' && r.environmentId !== filterEnv) return false;
-    if (filterPlatform !== 'all' && r.platform !== filterPlatform) return false;
-    return true;
-  });
+  const filteredReleases = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return releases.filter((r) => {
+      if (filterAppId !== 'all' && r.appId !== filterAppId) return false;
+      if (filterEnv !== 'all' && r.environmentId !== filterEnv) return false;
+      if (filterPlatform !== 'all' && r.platform !== filterPlatform) return false;
+      if (filterStatus !== 'all' && r.status !== filterStatus) return false;
+      if (
+        q &&
+        !r.bundleFileName.toLowerCase().includes(q) &&
+        !r.targetAppVersion.toLowerCase().includes(q) &&
+        !r.releaseNotes.toLowerCase().includes(q) &&
+        !r.bundleHash.toLowerCase().includes(q)
+      ) {
+        return false;
+      }
+      return true;
+    });
+  }, [releases, filterAppId, filterEnv, filterPlatform, filterStatus, searchQuery]);
 
   return (
     <div className="space-y-6 animate-fade-in">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h2 className="text-2xl font-extrabold text-slate-900 tracking-tight">Releases & OTA Deployments</h2>
+          <h2 className="text-2xl font-extrabold text-slate-900 tracking-tight">
+            Releases & OTA Deployments
+          </h2>
           <p className="text-xs text-slate-500 mt-1">
-            Monitor deployments, inspect bundle hashes, adjust rollout percentages, and trigger instant rollbacks.
+            Monitor deployments, inspect bundle hashes, adjust rollout percentages, pause, or roll back safely.
           </p>
         </div>
 
         <button
+          type="button"
           onClick={() => setIsNewReleaseOpen(true)}
-          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-xs tracking-wide transition-all shadow-sm shadow-emerald-600/20"
+          disabled={apps.length === 0}
+          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-xs tracking-wide transition-all shadow-sm shadow-emerald-600/20 disabled:opacity-50"
         >
           <Plus className="w-4 h-4 stroke-[2.5]" />
           Push New Release
         </button>
       </div>
 
-      {toastMessage && (
-        <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs flex items-center gap-2 shadow-xs animate-fade-in">
-          <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-600" />
-          <span>{toastMessage}</span>
-        </div>
-      )}
-
-      {/* Filter Bar */}
-      <div className="p-4 rounded-xl bg-white border border-slate-200 shadow-sm flex flex-wrap items-center gap-4 text-xs">
+      <div className="p-4 rounded-xl bg-white border border-slate-200 shadow-sm flex flex-wrap items-center gap-3 text-xs">
         <div className="flex items-center gap-2 text-slate-500 font-semibold uppercase tracking-wider text-[10px]">
           <Filter className="w-3.5 h-3.5 text-emerald-600" /> Filter:
         </div>
 
-        {/* Filter App */}
+        <div className="relative">
+          <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
+          <input
+            type="text"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Search version, hash, notes..."
+            className="bg-slate-50 border border-slate-200 rounded-lg pl-8 pr-3 py-1.5 text-xs text-slate-800 focus:outline-none focus:border-emerald-500 w-48"
+          />
+        </div>
+
         <select
           value={filterAppId}
-          onChange={e => setFilterAppId(e.target.value)}
+          onChange={(e) => setFilterAppId(e.target.value)}
           className="bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs text-slate-800 focus:outline-none focus:border-emerald-500 cursor-pointer"
         >
           <option value="all">All Applications</option>
-          {apps.map(a => (
+          {apps.map((a) => (
             <option key={a.id} value={a.id}>
               {a.name}
             </option>
           ))}
         </select>
 
-        {/* Filter Environment */}
         <select
           value={filterEnv}
-          onChange={e => setFilterEnv(e.target.value)}
+          onChange={(e) => setFilterEnv(e.target.value)}
           className="bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs text-slate-800 focus:outline-none focus:border-emerald-500 capitalize cursor-pointer"
         >
           <option value="all">All Environments</option>
-          {availableEnvironments.map(env => (
+          {availableEnvironments.map((env) => (
             <option key={env} value={env} className="capitalize">
               {env}
             </option>
           ))}
         </select>
 
-        {/* Filter Platform */}
         <select
           value={filterPlatform}
-          onChange={e => setFilterPlatform(e.target.value)}
+          onChange={(e) => setFilterPlatform(e.target.value)}
           className="bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs text-slate-800 focus:outline-none focus:border-emerald-500 cursor-pointer"
         >
           <option value="all">All Platforms</option>
@@ -167,22 +255,38 @@ export const ReleasesListPage: React.FC = () => {
           <option value="ios">iOS</option>
         </select>
 
+        <select
+          value={filterStatus}
+          onChange={(e) => setFilterStatus(e.target.value)}
+          className="bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs text-slate-800 focus:outline-none focus:border-emerald-500 cursor-pointer"
+        >
+          <option value="all">All Statuses</option>
+          <option value="active">Active</option>
+          <option value="disabled">Disabled</option>
+          <option value="rolled_back">Rolled Back</option>
+        </select>
+
         <span className="text-slate-400 ml-auto font-mono text-[11px]">
           Showing {filteredReleases.length} releases
         </span>
       </div>
 
-      {/* Releases Cards / List */}
       <div className="space-y-4">
-        {filteredReleases.length === 0 ? (
+        {loading ? (
+          <div className="text-center py-14 bg-white border border-slate-200 rounded-2xl text-xs text-slate-500">
+            Loading releases...
+          </div>
+        ) : filteredReleases.length === 0 ? (
           <div className="text-center py-16 bg-white border border-dashed border-slate-200 rounded-2xl shadow-sm">
             <UploadCloud className="w-10 h-10 text-slate-400 mx-auto mb-3" />
             <p className="text-sm font-semibold text-slate-800">No releases match your filter</p>
-            <p className="text-xs text-slate-500 mt-1">Try resetting filters or deploy a new release.</p>
+            <p className="text-xs text-slate-500 mt-1">
+              Try resetting filters or deploy a new release.
+            </p>
           </div>
         ) : (
-          filteredReleases.map(rel => {
-            const parentApp = apps.find(a => a.id === rel.appId);
+          filteredReleases.map((rel) => {
+            const parentApp = apps.find((a) => a.id === rel.appId);
             return (
               <div
                 key={rel.id}
@@ -211,8 +315,13 @@ export const ReleasesListPage: React.FC = () => {
                         )}
                         {rel.status === 'active' && (
                           <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200">
-                            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
+                            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
                             Active
+                          </span>
+                        )}
+                        {rel.status === 'disabled' && (
+                          <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-600 border border-slate-200">
+                            Paused
                           </span>
                         )}
                         {rel.status === 'rolled_back' && (
@@ -223,28 +332,50 @@ export const ReleasesListPage: React.FC = () => {
                       </div>
 
                       <p className="text-xs text-slate-500 mt-1">
-                        Application: <span className="text-slate-900 font-semibold">{parentApp?.name || rel.appId}</span> • Deployed {formatDate(rel.createdAt)} ({timeAgo(rel.createdAt)})
+                        Application:{' '}
+                        <span className="text-slate-900 font-semibold">
+                          {parentApp?.name || rel.appId}
+                        </span>{' '}
+                        • Deployed {formatDate(rel.createdAt)} ({timeAgo(rel.createdAt)})
                       </p>
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-2 flex-wrap">
                     {rel.bundleUrl && (
                       <a
                         href={rel.bundleUrl}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 transition-all border border-slate-200 shadow-2xs"
-                        title="Download bundle from Firebase Storage"
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 transition-all border border-slate-200"
+                        title="Download bundle"
                       >
                         <Download className="w-3.5 h-3.5 text-emerald-600" />
                         Download Bundle
                       </a>
                     )}
+                    {rel.status !== 'rolled_back' && (
+                      <button
+                        type="button"
+                        onClick={() => void handleTogglePause(rel)}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 transition-all"
+                      >
+                        {rel.status === 'active' ? (
+                          <>
+                            <Pause className="w-3.5 h-3.5" /> Pause
+                          </>
+                        ) : (
+                          <>
+                            <Play className="w-3.5 h-3.5 text-emerald-600" /> Resume
+                          </>
+                        )}
+                      </button>
+                    )}
                     {rel.status === 'active' && (
                       <button
-                        onClick={() => handleRollback(rel.appId, rel.id)}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-rose-50 text-rose-700 hover:bg-rose-100 border border-rose-200 transition-all shadow-2xs cursor-pointer"
+                        type="button"
+                        onClick={() => void handleRollback(rel)}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-rose-50 text-rose-700 hover:bg-rose-100 border border-rose-200 transition-all cursor-pointer"
                       >
                         <RotateCcw className="w-3.5 h-3.5" />
                         Rollback Release
@@ -253,29 +384,47 @@ export const ReleasesListPage: React.FC = () => {
                   </div>
                 </div>
 
-                {/* Details Bar */}
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 p-3.5 rounded-xl bg-slate-50 border border-slate-200 text-xs">
                   <div>
-                    <span className="text-[10px] uppercase font-bold text-slate-400 block">Target Native Binary:</span>
-                    <span className="font-mono text-emerald-800 font-bold text-xs">{rel.targetAppVersion}</span>
+                    <span className="text-[10px] uppercase font-bold text-slate-400 block">
+                      Target Native Binary:
+                    </span>
+                    <span className="font-mono text-emerald-800 font-bold text-xs">
+                      {rel.targetAppVersion}
+                    </span>
                   </div>
                   <div>
-                    <span className="text-[10px] uppercase font-bold text-slate-400 block">Bundle Size:</span>
+                    <span className="text-[10px] uppercase font-bold text-slate-400 block">
+                      Bundle Size:
+                    </span>
                     <span className="font-mono text-slate-700">{formatBytes(rel.bundleSize)}</span>
                   </div>
                   <div>
-                    <span className="text-[10px] uppercase font-bold text-slate-400 block">Downloads / Installed:</span>
-                    <span className="font-mono text-slate-900 font-bold">{rel.downloadCount.toLocaleString()}</span>
+                    <span className="text-[10px] uppercase font-bold text-slate-400 block">
+                      Telemetry (DL / Applied / RB):
+                    </span>
+                    <span className="font-mono text-slate-900 font-bold">
+                      {(rel.stats?.downloads ?? rel.downloadCount ?? 0).toLocaleString()} /{' '}
+                      {(rel.stats?.applied ?? 0).toLocaleString()} /{' '}
+                      <span className={(rel.stats?.rollbacks ?? 0) > 0 ? 'text-rose-600' : ''}>
+                        {(rel.stats?.rollbacks ?? 0).toLocaleString()}
+                      </span>
+                    </span>
                   </div>
                   <div>
-                    <span className="text-[10px] uppercase font-bold text-slate-400 block">SHA-256 Hash:</span>
+                    <span className="text-[10px] uppercase font-bold text-slate-400 block">
+                      SHA-256 Hash:
+                    </span>
                     <div className="flex items-center gap-1.5">
-                      <span className="font-mono text-slate-600 text-[10px] truncate block" title={rel.bundleHash}>
+                      <span
+                        className="font-mono text-slate-600 text-[10px] truncate block"
+                        title={rel.bundleHash}
+                      >
                         {rel.bundleHash.substring(0, 14)}...
                       </span>
                       <button
                         type="button"
-                        onClick={() => handleCopyHash(rel.bundleHash)}
+                        onClick={() => void handleCopyHash(rel.bundleHash)}
                         className="p-1 rounded text-slate-400 hover:text-emerald-700 transition-colors"
                         title="Copy full SHA-256 hash"
                       >
@@ -289,18 +438,30 @@ export const ReleasesListPage: React.FC = () => {
                   </div>
                 </div>
 
-                {/* Staged Rollout Slider (if active) */}
                 {rel.status === 'active' && (
-                  <div className="flex items-center justify-between gap-4 pt-1">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pt-1">
                     <div className="flex items-center gap-3 flex-1 max-w-md">
                       <span className="text-xs text-slate-600 font-medium">Staged Rollout:</span>
                       <input
                         type="range"
-                        min="10"
+                        min="1"
                         max="100"
-                        step="5"
+                        step="1"
                         value={rel.rolloutPercentage}
-                        onChange={e => handleRolloutChange(rel.id, Number(e.target.value))}
+                        onChange={(e) => {
+                          const val = Number(e.target.value);
+                          setReleases((prev) =>
+                            prev.map((r) =>
+                              r.id === rel.id ? { ...r, rolloutPercentage: val } : r
+                            )
+                          );
+                        }}
+                        onMouseUp={(e) =>
+                          void handleRolloutChange(rel, Number((e.target as HTMLInputElement).value))
+                        }
+                        onTouchEnd={(e) =>
+                          void handleRolloutChange(rel, Number((e.target as HTMLInputElement).value))
+                        }
                         className="accent-emerald-600 flex-1 cursor-pointer"
                       />
                       <span className="text-xs font-mono font-bold text-emerald-800 min-w-10 text-right">
@@ -321,14 +482,13 @@ export const ReleasesListPage: React.FC = () => {
         )}
       </div>
 
-      {/* New Release Modal */}
       <NewReleaseModal
         isOpen={isNewReleaseOpen}
         onClose={() => setIsNewReleaseOpen(false)}
         apps={apps}
         onCreated={() => {
           setIsNewReleaseOpen(false);
-          loadReleases();
+          void loadReleases();
         }}
       />
     </div>
