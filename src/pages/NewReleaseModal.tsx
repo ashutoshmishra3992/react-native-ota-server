@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
 import type { AppModel, TargetPlatform } from '@shared/types';
 import {
   getAllowedReleasePlatforms,
@@ -223,27 +224,35 @@ export const NewReleaseModal: React.FC<NewReleaseModalProps> = ({
       isOpen={isOpen}
       onClose={onClose}
       title="Push React Native OTA Release"
-      description="Deploy a new JavaScript / Hermes bundle or assets zip over-the-air."
+      description="Deploy a JavaScript / Hermes bundle or assets archive."
       maxWidth="xl"
     >
-      <form onSubmit={(e) => void handleSubmit(e)} className="space-y-5">
-        {error && (
-          <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-center gap-2">
-            <AlertCircle className="w-4 h-4 shrink-0" />
-            <span>{error}</span>
-          </div>
-        )}
+      <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
+        <AnimatePresence>
+          {error && (
+            <motion.div
+              role="alert"
+              initial={{ opacity: 0, height: 0 }}
+              animate={{ opacity: 1, height: 'auto' }}
+              exit={{ opacity: 0, height: 0 }}
+              className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-center gap-2 overflow-hidden"
+            >
+              <AlertCircle className="w-4 h-4 shrink-0" />
+              <span>{error}</span>
+            </motion.div>
+          )}
+        </AnimatePresence>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
           <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+            <label className="block text-xs font-medium text-zinc-700 mb-1">
               Target Application
             </label>
             <select
               name="appId"
               value={appId}
               onChange={(e) => handleAppChange(e.target.value)}
-              className="w-full bg-slate-50 hover:bg-white border border-slate-200 rounded-xl px-3 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 cursor-pointer transition-all"
+              className="w-full bg-zinc-50 focus:bg-white border border-zinc-200 rounded-xl px-3 py-2 text-xs sm:text-sm text-zinc-950 focus:outline-none focus:border-zinc-900 cursor-pointer"
             >
               {apps.map((a) => (
                 <option key={a.id} value={a.id}>
@@ -254,14 +263,12 @@ export const NewReleaseModal: React.FC<NewReleaseModalProps> = ({
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-              Environment
-            </label>
+            <label className="block text-xs font-medium text-zinc-700 mb-1">Environment</label>
             <select
               name="environmentId"
               value={environmentId}
               onChange={(e) => setEnvironmentId(e.target.value)}
-              className="w-full bg-slate-50 hover:bg-white border border-slate-200 rounded-xl px-3 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 capitalize cursor-pointer transition-all"
+              className="w-full bg-zinc-50 focus:bg-white border border-zinc-200 rounded-xl px-3 py-2 text-xs sm:text-sm text-zinc-950 focus:outline-none focus:border-zinc-900 capitalize cursor-pointer"
             >
               {selectedApp?.environments.map((env) => (
                 <option key={env.id} value={env.id}>
@@ -272,19 +279,19 @@ export const NewReleaseModal: React.FC<NewReleaseModalProps> = ({
           </div>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
           <div>
-            <div className="flex items-center justify-between mb-1.5">
-              <label className="block text-xs font-semibold text-slate-700">Target Platform</label>
-              <span className="text-[10px] text-slate-400 font-mono">
-                Supports: {selectedApp?.platforms.join(', ')}
+            <div className="flex items-center justify-between mb-1">
+              <label className="block text-xs font-medium text-zinc-700">Target Platform</label>
+              <span className="text-[10px] text-zinc-400 font-mono">
+                {selectedApp?.platforms.join(', ')}
               </span>
             </div>
             <select
               name="platform"
               value={platform}
               onChange={(e) => setPlatform(e.target.value as TargetPlatform)}
-              className="w-full bg-slate-50 hover:bg-white border border-slate-200 rounded-xl px-3 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 cursor-pointer transition-all"
+              className="w-full bg-zinc-50 focus:bg-white border border-zinc-200 rounded-xl px-3 py-2 text-xs sm:text-sm text-zinc-950 focus:outline-none focus:border-zinc-900 cursor-pointer"
             >
               {availablePlatforms.map((p) => (
                 <option key={p.id} value={p.id}>
@@ -295,13 +302,11 @@ export const NewReleaseModal: React.FC<NewReleaseModalProps> = ({
           </div>
 
           <div>
-            <div className="flex items-center justify-between mb-1.5">
-              <label className="text-xs font-semibold text-slate-700">Target Binary Version</label>
+            <div className="flex items-center justify-between mb-1">
+              <label className="text-xs font-medium text-zinc-700">Target Binary Version</label>
               <span
-                className={`text-[10px] font-mono font-bold px-1.5 py-0.5 rounded ${
-                  semverValid
-                    ? 'text-emerald-700 bg-emerald-50'
-                    : 'text-rose-700 bg-rose-50'
+                className={`text-[10px] font-mono font-medium ${
+                  semverValid ? 'text-emerald-700' : 'text-rose-600'
                 }`}
               >
                 {semverValid ? 'Valid Semver' : 'Invalid Semver'}
@@ -313,17 +318,17 @@ export const NewReleaseModal: React.FC<NewReleaseModalProps> = ({
               value={targetAppVersion}
               onChange={(e) => setTargetAppVersion(e.target.value)}
               placeholder="e.g. 1.0.0 or ^1.0.0"
-              className="w-full bg-slate-50 hover:bg-white border border-slate-200 rounded-xl px-3 py-2 text-sm font-mono font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition-all"
+              className="w-full bg-zinc-50 focus:bg-white border border-zinc-200 rounded-xl px-3 py-2 text-xs sm:text-sm font-mono font-semibold text-zinc-950 focus:outline-none focus:border-zinc-900"
             />
             {semverPreview.length > 0 && (
-              <div className="flex flex-wrap gap-1.5 mt-1.5">
+              <div className="flex flex-wrap gap-1 mt-1.5">
                 {semverPreview.map((item) => (
                   <span
                     key={item.version}
                     className={`text-[10px] font-mono px-1.5 py-0.5 rounded border ${
                       item.matches
                         ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
-                        : 'bg-slate-50 border-slate-200 text-slate-400 line-through'
+                        : 'bg-zinc-50 border-zinc-200 text-zinc-400 line-through'
                     }`}
                   >
                     v{item.version}
@@ -335,9 +340,8 @@ export const NewReleaseModal: React.FC<NewReleaseModalProps> = ({
         </div>
 
         <div>
-          <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-            React Native Bundle File{' '}
-            <span className="text-slate-400 font-normal">(.bundle, .hbc, or Assets .zip)</span>
+          <label className="block text-xs font-medium text-zinc-700 mb-1.5">
+            Bundle File <span className="text-zinc-400 font-normal">(.bundle, .hbc, or .zip)</span>
           </label>
           <div
             onDragOver={(e) => {
@@ -347,12 +351,12 @@ export const NewReleaseModal: React.FC<NewReleaseModalProps> = ({
             onDragLeave={() => setIsDragging(false)}
             onDrop={handleDrop}
             onClick={() => fileInputRef.current?.click()}
-            className={`border-2 border-dashed rounded-2xl p-6 text-center cursor-pointer transition-all group shadow-sm ${
+            className={`border border-dashed rounded-2xl p-5 text-center cursor-pointer transition-colors ${
               isDragging
-                ? 'border-emerald-500 bg-emerald-50/50 scale-[1.01]'
+                ? 'border-emerald-500 bg-emerald-50/40'
                 : file
-                ? 'border-emerald-400 bg-emerald-50/20'
-                : 'border-slate-300 hover:border-emerald-500 bg-slate-50 hover:bg-white'
+                ? 'border-emerald-400 bg-emerald-50/15'
+                : 'border-zinc-300 hover:border-zinc-500 bg-[#FAFAFA]'
             }`}
           >
             <input
@@ -366,19 +370,15 @@ export const NewReleaseModal: React.FC<NewReleaseModalProps> = ({
               className="hidden"
             />
 
-            <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center mx-auto mb-3 group-hover:scale-110 transition-transform">
-              <UploadCloud className="w-5 h-5" />
-            </div>
+            <UploadCloud className="w-6 h-6 text-zinc-400 mx-auto mb-2" />
 
             {file ? (
               <div className="space-y-1">
-                <p className="text-xs font-bold text-slate-900 flex items-center justify-center gap-1.5">
+                <p className="text-xs font-semibold text-zinc-950 flex items-center justify-center gap-1.5">
                   <FileCode className="w-4 h-4 text-emerald-600" />
                   {file.name}
                 </p>
-                <p className="text-[11px] text-slate-500 font-mono">
-                  {formatBytes(file.size)} • {file.type || 'React Native Bundle'}
-                </p>
+                <p className="text-[11px] text-zinc-500 font-mono">{formatBytes(file.size)}</p>
                 <button
                   type="button"
                   onClick={(e) => {
@@ -388,39 +388,36 @@ export const NewReleaseModal: React.FC<NewReleaseModalProps> = ({
                     setInspection(null);
                     if (fileInputRef.current) fileInputRef.current.value = '';
                   }}
-                  className="mt-2 text-[11px] font-semibold text-rose-600 hover:text-rose-700 hover:underline inline-block"
+                  className="text-[11px] font-medium text-rose-600 hover:underline"
                 >
-                  Remove File & Reselect
+                  Remove File
                 </button>
               </div>
             ) : (
               <div>
-                <p className="text-xs font-semibold text-slate-700">
-                  Click to browse or drag and drop bundle file
+                <p className="text-xs font-medium text-zinc-700">
+                  Click to browse or drag and drop bundle
                 </p>
-                <p className="text-[11px] text-slate-500 mt-1">
-                  Supports <code className="text-emerald-700 font-semibold">index.android.bundle</code>,{' '}
-                  <code className="text-emerald-700 font-semibold">main.jsbundle</code>,{' '}
-                  <code className="text-emerald-700 font-semibold">.hbc</code>, or{' '}
-                  <code className="text-emerald-700 font-semibold">.zip</code>
+                <p className="text-[11px] text-zinc-400 mt-0.5 font-mono">
+                  index.android.bundle • main.jsbundle • .hbc • .zip
                 </p>
               </div>
             )}
           </div>
 
           {(calculatingHash || computedHash) && (
-            <div className="mt-2.5 space-y-2">
-              <div className="p-2.5 rounded-xl bg-slate-100 border border-slate-200 text-[11px] font-mono flex items-center justify-between gap-3">
-                <span className="text-slate-500 font-sans font-semibold">SHA-256 Checksum:</span>
-                <span className="text-emerald-800 font-semibold truncate">
+            <div className="mt-2 space-y-1.5">
+              <div className="p-2.5 rounded-xl bg-zinc-50 border border-zinc-200 text-[11px] font-mono flex items-center justify-between gap-3">
+                <span className="text-zinc-500 font-sans font-medium">SHA-256 Checksum:</span>
+                <span className="text-emerald-700 font-semibold truncate">
                   {calculatingHash ? 'Computing...' : computedHash}
                 </span>
               </div>
 
               {inspection?.isZip && (
-                <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-200 text-[11px] space-y-1">
-                  <div className="flex items-center justify-between text-slate-700 font-medium">
-                    <span className="inline-flex items-center gap-1">
+                <div className="p-2.5 rounded-xl bg-zinc-50 border border-zinc-200 text-[11px] space-y-1">
+                  <div className="flex items-center justify-between text-zinc-700">
+                    <span className="inline-flex items-center gap-1 font-medium">
                       <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
                       ZIP inspected ({inspection.entryCount} entries)
                     </span>
@@ -439,12 +436,12 @@ export const NewReleaseModal: React.FC<NewReleaseModalProps> = ({
           )}
         </div>
 
-        <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-4">
-          <div className="flex items-center justify-between">
+        <div className="p-3.5 rounded-xl bg-[#FAFAFA] border border-zinc-200/80 space-y-3.5">
+          <div className="flex items-center justify-between gap-3">
             <div>
-              <span className="text-xs font-bold text-slate-900 block">Mandatory Update</span>
-              <span className="text-[11px] text-slate-500 block">
-                Forces app to reload immediately instead of waiting for next cold start.
+              <span className="text-xs font-semibold text-zinc-900 block">Mandatory Update</span>
+              <span className="text-[11px] text-zinc-500 block">
+                Reload app immediately after download.
               </span>
             </div>
             <label className="relative inline-flex items-center cursor-pointer">
@@ -454,21 +451,14 @@ export const NewReleaseModal: React.FC<NewReleaseModalProps> = ({
                 onChange={(e) => setIsMandatory(e.target.checked)}
                 className="sr-only peer"
               />
-              <div className="w-11 h-6 bg-slate-200 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-emerald-600" />
+              <div className="w-10 h-5 bg-zinc-200 rounded-full peer peer-checked:after:translate-x-5 after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-zinc-950" />
             </label>
           </div>
 
-          <div className="space-y-2">
+          <div className="space-y-1.5">
             <div className="flex items-center justify-between">
-              <div>
-                <span className="text-xs font-bold text-slate-900 block">
-                  Staged Rollout Percentage
-                </span>
-                <span className="text-[11px] text-slate-500">
-                  Deterministic SHA-256 device bucketing (1%–100%).
-                </span>
-              </div>
-              <span className="text-xs font-mono font-bold text-emerald-800 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded">
+              <span className="text-xs font-semibold text-zinc-900">Staged Rollout</span>
+              <span className="text-xs font-mono font-semibold text-zinc-900 tabular-nums">
                 {rolloutPercentage}%
               </span>
             </div>
@@ -481,7 +471,7 @@ export const NewReleaseModal: React.FC<NewReleaseModalProps> = ({
               onChange={(e) => setRolloutPercentage(Number(e.target.value))}
               className="w-full accent-emerald-600 cursor-pointer"
             />
-            <div className="flex items-center gap-1.5">
+            <div className="flex items-center gap-1.5 flex-wrap">
               {ROLLOUT_PRESETS.map((pct) => (
                 <button
                   key={pct}
@@ -489,8 +479,8 @@ export const NewReleaseModal: React.FC<NewReleaseModalProps> = ({
                   onClick={() => setRolloutPercentage(pct)}
                   className={`px-2 py-0.5 rounded text-[11px] font-mono border transition-colors ${
                     rolloutPercentage === pct
-                      ? 'bg-emerald-600 text-white border-emerald-600 font-bold'
-                      : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-100'
+                      ? 'bg-zinc-950 text-white border-zinc-950'
+                      : 'bg-white text-zinc-600 border-zinc-200 hover:bg-zinc-100'
                   }`}
                 >
                   {pct}%
@@ -501,25 +491,23 @@ export const NewReleaseModal: React.FC<NewReleaseModalProps> = ({
         </div>
 
         <div>
-          <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-            Release Notes / Changelog
-          </label>
+          <label className="block text-xs font-medium text-zinc-700 mb-1">Release Notes</label>
           <textarea
             rows={2}
             value={releaseNotes}
             onChange={(e) => setReleaseNotes(e.target.value)}
             placeholder="e.g. Critical bug fix in checkout payment flow."
-            className="w-full bg-slate-50 hover:bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 resize-none transition-all"
+            className="w-full bg-zinc-50 focus:bg-white border border-zinc-200 rounded-xl px-3 py-2 text-xs text-zinc-950 focus:outline-none focus:border-zinc-900 resize-none"
           />
         </div>
 
         {submitting && (
           <div className="space-y-1">
-            <div className="flex justify-between text-[11px] text-slate-500 font-mono">
-              <span>Uploading & publishing release...</span>
+            <div className="flex justify-between text-[11px] text-zinc-500 font-mono">
+              <span>Uploading &amp; publishing...</span>
               <span>{uploadProgress}%</span>
             </div>
-            <div className="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden">
+            <div className="w-full h-1 bg-zinc-100 rounded-full overflow-hidden">
               <div
                 className="h-full bg-emerald-600 rounded-full transition-all duration-200"
                 style={{ width: `${uploadProgress}%` }}
@@ -528,18 +516,18 @@ export const NewReleaseModal: React.FC<NewReleaseModalProps> = ({
           </div>
         )}
 
-        <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-100">
+        <div className="flex items-center justify-end gap-2 pt-3 border-t border-zinc-100">
           <button
             type="button"
             onClick={onClose}
-            className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:text-slate-900 transition-colors"
+            className="px-4 py-2 rounded-xl text-xs font-medium text-zinc-600 hover:text-zinc-950 hover:bg-zinc-100 transition-colors"
           >
             Cancel
           </button>
           <button
             type="submit"
             disabled={submitting || !semverValid || calculatingHash}
-            className="px-6 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs tracking-wide transition-all shadow-sm shadow-emerald-600/25 disabled:opacity-50"
+            className="px-4 py-2 rounded-xl bg-zinc-950 hover:bg-zinc-800 text-white font-medium text-xs transition-colors disabled:opacity-40"
           >
             {submitting ? 'Publishing...' : 'Deploy Release'}
           </button>

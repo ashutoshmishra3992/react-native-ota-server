@@ -1,13 +1,25 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { AnimatePresence, motion } from 'motion/react';
 import type { AppModel } from '@shared/types';
-import { ChevronDown, Menu, Plus, Search, Smartphone, Sparkles } from 'lucide-react';
+import {
+  ChevronDown,
+  KeyRound,
+  Layers,
+  LayoutDashboard,
+  Menu,
+  Plus,
+  Radio,
+  Search,
+  UploadCloud,
+} from 'lucide-react';
 import { Sidebar } from './Sidebar';
 import { useAuth } from '../../context/AuthContext';
 import { fetchApps } from '../../services/appsService';
 import { CommandPalette } from '../ui/CommandPalette';
 import { ErrorBoundary } from '../ui/ErrorBoundary';
 import { useToast } from '../ui/ToastProvider';
+import { EASE_EXPO, SPRING_SNAPPY } from '../motion/MotionPrimitives';
 
 export interface DashboardOutletContext {
   apps: AppModel[];
@@ -16,6 +28,14 @@ export interface DashboardOutletContext {
   setSelectedAppId: (id: string) => void;
   refreshApps: () => Promise<void>;
 }
+
+const MOBILE_TABS = [
+  { to: '/dashboard', label: 'Home', icon: LayoutDashboard, end: true },
+  { to: '/dashboard/apps', label: 'Apps', icon: Layers, end: false },
+  { to: '/dashboard/releases', label: 'Releases', icon: UploadCloud, end: false },
+  { to: '/dashboard/simulator', label: 'Tester', icon: Radio, end: false },
+  { to: '/dashboard/api-keys', label: 'Keys', icon: KeyRound, end: false },
+];
 
 export const DashboardLayout: React.FC = () => {
   const { user, isSandboxMode } = useAuth();
@@ -72,109 +92,105 @@ export const DashboardLayout: React.FC = () => {
   };
 
   return (
-    <div className="flex min-h-screen bg-slate-50 text-slate-900">
+    <div className="flex min-h-screen bg-[#FAFAFA] text-zinc-950">
       <div className="hidden md:flex">
         <Sidebar />
       </div>
 
-      {mobileMenuOpen && (
-        <div className="fixed inset-0 z-50 md:hidden flex">
-          <div
-            className="fixed inset-0 bg-slate-900/40 backdrop-blur-sm transition-opacity"
-            onClick={() => setMobileMenuOpen(false)}
-          />
-          <div className="relative z-50 animate-slide-right">
-            <Sidebar onClose={() => setMobileMenuOpen(false)} />
+      {/* Mobile Slide-Over Drawer */}
+      <AnimatePresence>
+        {mobileMenuOpen && (
+          <div className="fixed inset-0 z-50 md:hidden flex">
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.18 }}
+              className="fixed inset-0 bg-zinc-950/30 backdrop-blur-[2px]"
+              onClick={() => setMobileMenuOpen(false)}
+            />
+            <motion.div
+              initial={{ x: '-100%' }}
+              animate={{ x: 0 }}
+              exit={{ x: '-100%' }}
+              transition={{ duration: 0.24, ease: EASE_EXPO }}
+              className="relative z-50"
+            >
+              <Sidebar onClose={() => setMobileMenuOpen(false)} />
+            </motion.div>
           </div>
-        </div>
-      )}
+        )}
+      </AnimatePresence>
 
-      <div className="flex-1 flex flex-col min-w-0 overflow-y-auto">
+      <div className="flex-1 flex flex-col min-w-0 overflow-x-hidden">
         {isSandboxMode && (
-          <div className="bg-amber-50 border-b border-amber-200 px-4 py-1.5 text-center text-[11px] font-medium text-amber-900">
-            Local Sandbox Mode — Firebase environment variables are not set; data persists in browser storage only.
+          <div className="bg-amber-50 border-b border-amber-200/80 px-4 py-1 text-center text-[11px] font-medium text-amber-900">
+            Local Sandbox Mode — Data persists in browser storage only.
           </div>
         )}
 
-        <header className="h-16 border-b border-slate-200 bg-white/95 backdrop-blur-md px-4 sm:px-6 flex items-center justify-between sticky top-0 z-30 shadow-sm">
-          <div className="flex items-center gap-3">
+        <header className="h-14 border-b border-zinc-200/80 bg-white/85 backdrop-blur-md px-4 sm:px-6 flex items-center justify-between sticky top-0 z-30">
+          <div className="flex items-center gap-2.5 min-w-0">
             <button
               type="button"
               onClick={() => setMobileMenuOpen(true)}
-              className="md:hidden p-2 rounded-xl text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition-colors"
+              className="md:hidden p-1.5 rounded-lg text-zinc-600 hover:text-zinc-950 hover:bg-zinc-100 transition-colors"
               aria-label="Open sidebar menu"
             >
-              <Menu className="w-5 h-5" />
+              <Menu className="w-4 h-4" />
             </button>
 
-            <div className="flex items-center gap-2 text-sm">
-              <span className="hidden sm:inline text-slate-500 text-xs uppercase tracking-wider font-semibold">
-                Active App:
-              </span>
-              <div className="relative">
-                <select
-                  value={selectedAppId}
-                  onChange={(e) => handleAppChange(e.target.value)}
-                  className="bg-slate-50 border border-slate-200 hover:border-slate-300 rounded-xl px-2.5 sm:px-3 py-1.5 text-xs sm:text-sm font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 cursor-pointer pr-7 sm:pr-8 appearance-none transition-all shadow-sm max-w-[170px] sm:max-w-xs truncate"
-                >
-                  {apps.map((app) => (
-                    <option key={app.id} value={app.id}>
-                      {app.name} ({app.basePackageName.toLowerCase()})
-                    </option>
-                  ))}
-                  {apps.length === 0 && <option value="">No apps found</option>}
-                </select>
-                <ChevronDown className="w-4 h-4 text-slate-500 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-              </div>
+            <div className="relative min-w-0">
+              <select
+                value={selectedAppId}
+                onChange={(e) => handleAppChange(e.target.value)}
+                aria-label="Select active application"
+                className="bg-zinc-50 hover:bg-zinc-100/80 border border-zinc-200/90 rounded-lg px-2.5 py-1.5 text-xs font-medium text-zinc-800 focus:outline-none focus:border-zinc-400 cursor-pointer pr-7 appearance-none transition-colors max-w-[165px] sm:max-w-[260px] truncate"
+              >
+                {apps.map((app) => (
+                  <option key={app.id} value={app.id}>
+                    {app.name} ({app.basePackageName.toLowerCase()})
+                  </option>
+                ))}
+                {apps.length === 0 && <option value="">No apps yet</option>}
+              </select>
+              <ChevronDown className="w-3.5 h-3.5 text-zinc-400 absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none" />
             </div>
 
             {currentApp && (
-              <div className="hidden lg:flex items-center gap-2">
-                <span className="text-xs px-2 py-0.5 rounded-lg bg-slate-100 border border-slate-200 text-slate-600 font-mono">
-                  {currentApp.environments.length} Envs
-                </span>
-                <span className="text-xs px-2 py-0.5 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 font-mono flex items-center gap-1 font-medium">
-                  <Smartphone className="w-3 h-3 text-emerald-600" />
-                  {currentApp.platforms.join(', ')}
-                </span>
-              </div>
+              <span className="hidden lg:inline-flex items-center gap-1.5 text-[11px] text-zinc-500 font-mono">
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                {currentApp.environments.length} envs • {currentApp.platforms.join(' / ')}
+              </span>
             )}
           </div>
 
-          <div className="flex items-center gap-2 sm:gap-3">
+          <div className="flex items-center gap-2">
             <button
               type="button"
               onClick={() => setPaletteOpen(true)}
-              className="hidden md:inline-flex items-center gap-2 px-3 py-1.5 rounded-xl text-xs font-medium bg-slate-100 hover:bg-slate-200/80 text-slate-600 border border-slate-200 transition-colors"
+              className="inline-flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-zinc-50 hover:bg-zinc-100 text-zinc-500 border border-zinc-200/80 transition-colors"
               title="Quick Search (Ctrl+K)"
             >
               <Search className="w-3.5 h-3.5" />
-              <span>Quick Jump</span>
-              <kbd className="text-[10px] font-mono bg-white px-1.5 py-0.5 rounded border border-slate-200 text-slate-500">
+              <span className="hidden sm:inline">Search</span>
+              <kbd className="hidden md:inline text-[10px] font-mono bg-white px-1 py-0.2 rounded border border-zinc-200 text-zinc-400">
                 ⌘K
               </kbd>
             </button>
 
             <Link
-              to="/dashboard/simulator"
-              className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100/70 transition-all"
-            >
-              <Sparkles className="w-3.5 h-3.5" />
-              Live Tester
-            </Link>
-
-            <Link
               to="/dashboard/releases?new=true"
-              className="inline-flex items-center gap-1.5 px-3 sm:px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-xs tracking-wide transition-all shadow-sm shadow-emerald-600/25"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-zinc-950 hover:bg-zinc-800 text-white font-medium text-xs transition-colors"
             >
-              <Plus className="w-4 h-4 stroke-[2.5]" />
+              <Plus className="w-3.5 h-3.5" />
               <span className="hidden xs:inline">Push Release</span>
-              <span className="xs:hidden">Release</span>
+              <span className="xs:hidden">Push</span>
             </Link>
           </div>
         </header>
 
-        <main className="p-4 sm:p-6 md:p-8 flex-1 max-w-7xl w-full mx-auto">
+        <main className="p-4 sm:p-6 md:p-8 pb-24 md:pb-10 flex-1 max-w-6xl w-full mx-auto">
           <ErrorBoundary>
             <Outlet
               context={
@@ -191,11 +207,41 @@ export const DashboardLayout: React.FC = () => {
         </main>
       </div>
 
-      <CommandPalette
-        apps={apps}
-        isOpen={paletteOpen}
-        onClose={() => setPaletteOpen(false)}
-      />
+      {/* Mobile Bottom Navigation Bar */}
+      <nav
+        aria-label="Mobile dashboard navigation"
+        className="md:hidden fixed bottom-0 inset-x-0 z-40 border-t border-zinc-200/90 bg-white/95 backdrop-blur-md px-2 py-1 grid grid-cols-5"
+      >
+        {MOBILE_TABS.map((tab) => {
+          const Icon = tab.icon;
+          const isActive = tab.end
+            ? location.pathname === tab.to
+            : location.pathname.startsWith(tab.to);
+
+          return (
+            <NavLink
+              key={tab.to}
+              to={tab.to}
+              end={tab.end}
+              className={`relative flex flex-col items-center justify-center py-1.5 rounded-lg text-[10px] font-medium transition-colors ${
+                isActive ? 'text-emerald-700' : 'text-zinc-500'
+              }`}
+            >
+              {isActive && (
+                <motion.span
+                  layoutId="mobile-tab-dot"
+                  transition={SPRING_SNAPPY}
+                  className="w-5 h-0.5 rounded-full bg-emerald-600 mb-1"
+                />
+              )}
+              <Icon className="w-4 h-4 mb-0.5" />
+              <span>{tab.label}</span>
+            </NavLink>
+          );
+        })}
+      </nav>
+
+      <CommandPalette apps={apps} isOpen={paletteOpen} onClose={() => setPaletteOpen(false)} />
     </div>
   );
 };

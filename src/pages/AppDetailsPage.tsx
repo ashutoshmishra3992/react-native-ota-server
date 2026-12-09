@@ -1,26 +1,16 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Link, useOutletContext, useParams } from 'react-router-dom';
+import { AnimatePresence, motion } from 'motion/react';
 import type { AppModel, ReleaseModel } from '@shared/types';
-import {
-  ArrowLeft,
-  Check,
-  Copy,
-  Plus,
-  RefreshCw,
-  RotateCcw,
-  UploadCloud,
-} from 'lucide-react';
-import {
-  addEnvironment,
-  fetchAppById,
-  rotateEnvironmentKey,
-} from '../services/appsService';
+import { ArrowLeft, Check, Copy, Plus, RefreshCw, RotateCcw, UploadCloud } from 'lucide-react';
+import { addEnvironment, fetchAppById, rotateEnvironmentKey } from '../services/appsService';
 import { fetchReleases, rollbackRelease } from '../services/releasesService';
 import { formatBytes } from '../utils/formatters';
 import { useAuth } from '../context/AuthContext';
 import { useConfirm } from '../components/ui/ConfirmDialogProvider';
 import { useToast } from '../components/ui/ToastProvider';
 import type { DashboardOutletContext } from '../components/layout/DashboardLayout';
+import { EASE_EXPO, PageTransition } from '../components/motion/MotionPrimitives';
 import { NewReleaseModal } from './NewReleaseModal';
 
 export const AppDetailsPage: React.FC = () => {
@@ -142,7 +132,7 @@ export const AppDetailsPage: React.FC = () => {
 
   if (loading) {
     return (
-      <div className="py-12 text-center text-slate-500 text-sm">
+      <div className="py-12 text-center text-zinc-400 text-xs">
         Loading application details...
       </div>
     );
@@ -151,7 +141,7 @@ export const AppDetailsPage: React.FC = () => {
   if (!app) {
     return (
       <div className="py-12 text-center">
-        <p className="text-slate-700 font-semibold">Application not found.</p>
+        <p className="text-zinc-800 font-semibold text-sm">Application not found.</p>
         <Link
           to="/dashboard/apps"
           className="text-emerald-700 text-xs mt-2 inline-block hover:underline"
@@ -163,150 +153,150 @@ export const AppDetailsPage: React.FC = () => {
   }
 
   return (
-    <div className="space-y-6 animate-fade-in">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-200 pb-6">
+    <PageTransition className="space-y-6">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-zinc-200/80 pb-5">
         <div>
           <Link
             to="/dashboard/apps"
-            className="text-xs text-slate-500 hover:text-slate-800 inline-flex items-center gap-1 mb-2 font-medium"
+            className="text-xs text-zinc-500 hover:text-zinc-900 inline-flex items-center gap-1 mb-2 font-medium"
           >
-            <ArrowLeft className="w-3.5 h-3.5" /> Back to Applications
+            <ArrowLeft className="w-3.5 h-3.5" /> Applications
           </Link>
-          <div className="flex items-center gap-3 flex-wrap">
-            <h2 className="text-2xl font-extrabold text-slate-900 tracking-tight">{app.name}</h2>
+          <div className="flex items-center gap-2.5 flex-wrap">
+            <h2 className="text-xl sm:text-2xl font-bold text-zinc-950 tracking-tight">
+              {app.name}
+            </h2>
             <div className="flex items-center gap-1">
               {app.platforms.map((p) => (
                 <span
                   key={p}
-                  className="px-2 py-0.5 rounded text-[10px] font-mono uppercase bg-slate-100 text-slate-600 border border-slate-200"
+                  className="px-1.5 py-0.5 rounded text-[10px] font-mono uppercase bg-zinc-100 text-zinc-600 border border-zinc-200/80"
                 >
                   {p}
                 </span>
               ))}
             </div>
           </div>
-          <p className="text-xs font-mono lowercase font-semibold text-emerald-800 mt-1">
-            Base Package Name: {app.basePackageName.toLowerCase()}
+          <p className="text-xs font-mono lowercase text-emerald-700 mt-1">
+            {app.basePackageName.toLowerCase()}
           </p>
         </div>
 
         <button
           type="button"
           onClick={() => setIsNewReleaseOpen(true)}
-          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-xs tracking-wide transition-all shadow-sm shadow-emerald-600/20"
+          className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-zinc-950 hover:bg-zinc-800 text-white font-medium text-xs transition-colors"
         >
-          <UploadCloud className="w-4 h-4" />
-          Push Update to {app.name}
+          <UploadCloud className="w-3.5 h-3.5" />
+          Push Update
         </button>
       </div>
 
-      <div className="bg-white border border-slate-200 rounded-2xl p-6 shadow-sm">
+      <div className="bg-white border border-zinc-200/90 rounded-2xl p-4 sm:p-6">
         <div className="flex items-center justify-between mb-4">
           <div>
-            <h3 className="text-base font-bold text-slate-900 tracking-tight">
-              Environments & Suffixes
-            </h3>
-            <p className="text-xs text-slate-500 mt-0.5">
-              Unique deployment keys and computed bundle IDs for each build flavor.
+            <h3 className="text-sm font-semibold text-zinc-950">Environments &amp; Keys</h3>
+            <p className="text-xs text-zinc-500 mt-0.5">
+              Deployment keys and bundle IDs per build flavor.
             </p>
           </div>
           <button
             type="button"
             onClick={() => setShowAddEnv((v) => !v)}
-            className="text-xs font-semibold text-emerald-700 hover:text-emerald-800 inline-flex items-center gap-1"
+            className="text-xs font-medium text-zinc-900 hover:text-emerald-700 inline-flex items-center gap-1 transition-colors"
           >
-            <Plus className="w-3.5 h-3.5" /> Add Environment
+            <Plus className="w-3.5 h-3.5" /> Add Channel
           </button>
         </div>
 
-        {showAddEnv && (
-          <form
-            onSubmit={(e) => void handleAddEnv(e)}
-            className="mb-5 p-4 rounded-xl bg-slate-50 border border-slate-200 flex flex-wrap items-end gap-3 shadow-sm"
-          >
-            <div className="w-48">
-              <label className="block text-[10px] uppercase font-bold text-slate-500 mb-1">
-                Environment Name
-              </label>
-              <input
-                type="text"
-                required
-                value={newEnvName}
-                onChange={(e) => setNewEnvName(e.target.value)}
-                placeholder="e.g. Beta"
-                className="w-full bg-white border border-slate-200 rounded-lg px-3 py-1.5 text-xs text-slate-900 focus:outline-none focus:border-emerald-500"
-              />
-            </div>
-
-            <div className="w-48">
-              <label className="block text-[10px] uppercase font-bold text-slate-500 mb-1">
-                Package Name Suffix
-              </label>
-              <input
-                type="text"
-                value={newEnvSuffix}
-                onChange={(e) => setNewEnvSuffix(e.target.value.toLowerCase())}
-                placeholder="e.g. .beta"
-                className="w-full bg-white border border-slate-200 rounded-lg px-3 py-1.5 text-xs font-mono lowercase font-semibold text-emerald-800 focus:outline-none focus:border-emerald-500"
-              />
-            </div>
-
-            <button
-              type="submit"
-              className="px-4 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-xs shadow-sm"
+        <AnimatePresence initial={false}>
+          {showAddEnv && (
+            <motion.form
+              initial={{ opacity: 0, height: 0 }}
+              animate={{ opacity: 1, height: 'auto' }}
+              exit={{ opacity: 0, height: 0 }}
+              transition={{ duration: 0.18, ease: EASE_EXPO }}
+              onSubmit={(e) => void handleAddEnv(e)}
+              className="mb-4 p-3.5 rounded-xl bg-[#FAFAFA] border border-zinc-200 flex flex-col sm:flex-row sm:items-end gap-3 overflow-hidden"
             >
-              Save Environment
-            </button>
-            <button
-              type="button"
-              onClick={() => setShowAddEnv(false)}
-              className="px-3 py-1.5 text-xs text-slate-500 hover:text-slate-800"
-            >
-              Cancel
-            </button>
-          </form>
-        )}
+              <div className="flex-1">
+                <label className="block text-[10px] uppercase font-semibold text-zinc-500 mb-1">
+                  Environment Name
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={newEnvName}
+                  onChange={(e) => setNewEnvName(e.target.value)}
+                  placeholder="e.g. Beta"
+                  className="w-full bg-white border border-zinc-200 rounded-lg px-3 py-1.5 text-xs text-zinc-950 focus:outline-none focus:border-zinc-900"
+                />
+              </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <div className="flex-1">
+                <label className="block text-[10px] uppercase font-semibold text-zinc-500 mb-1">
+                  Package Suffix
+                </label>
+                <input
+                  type="text"
+                  value={newEnvSuffix}
+                  onChange={(e) => setNewEnvSuffix(e.target.value.toLowerCase())}
+                  placeholder="e.g. .beta"
+                  className="w-full bg-white border border-zinc-200 rounded-lg px-3 py-1.5 text-xs font-mono lowercase text-emerald-700 focus:outline-none focus:border-zinc-900"
+                />
+              </div>
+
+              <div className="flex items-center gap-2">
+                <button
+                  type="submit"
+                  className="px-3.5 py-1.5 rounded-lg bg-zinc-950 hover:bg-zinc-800 text-white font-medium text-xs"
+                >
+                  Save
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowAddEnv(false)}
+                  className="px-3 py-1.5 text-xs text-zinc-500 hover:text-zinc-900"
+                >
+                  Cancel
+                </button>
+              </div>
+            </motion.form>
+          )}
+        </AnimatePresence>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
           {app.environments.map((env) => (
             <div
               key={env.id}
-              className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-3"
+              className="p-4 rounded-xl bg-[#FAFAFA] border border-zinc-200/80 space-y-2.5"
             >
               <div className="flex items-center justify-between">
-                <span className="text-sm font-bold text-slate-900 capitalize">{env.name}</span>
-                <span className="text-[10px] font-mono lowercase px-2 py-0.5 rounded bg-white text-emerald-800 border border-slate-200 font-semibold">
-                  {env.suffix.toLowerCase() || '(none)'}
+                <span className="text-xs font-semibold text-zinc-950 capitalize">{env.name}</span>
+                <span className="text-[10px] font-mono lowercase text-zinc-500">
+                  {env.suffix.toLowerCase() || 'root'}
                 </span>
               </div>
 
-              <div>
-                <span className="text-[10px] uppercase text-slate-400 font-bold block mb-0.5">
-                  Computed Package Name:
-                </span>
-                <span className="text-xs font-mono lowercase font-medium text-slate-800 break-all">
-                  {env.computedPackageName.toLowerCase()}
-                </span>
-              </div>
+              <p className="text-xs font-mono lowercase text-zinc-700 break-all">
+                {env.computedPackageName.toLowerCase()}
+              </p>
 
-              <div className="pt-2 border-t border-slate-200/80 space-y-1.5">
-                <div className="flex items-center justify-between text-xs">
-                  <span className="text-slate-400 font-sans text-[10px] font-bold">
-                    Deployment Key:
-                  </span>
+              <div className="pt-2 border-t border-zinc-200/70 space-y-1.5">
+                <div className="flex items-center justify-between text-[11px]">
+                  <span className="text-zinc-400">Deployment Key</span>
                   <div className="flex items-center gap-2">
                     <button
                       type="button"
                       onClick={() => void handleRotateKey(env.id, env.name)}
-                      className="inline-flex items-center gap-1 text-[11px] text-slate-500 hover:text-amber-700 font-medium"
-                      title="Rotate Deployment Key"
+                      className="inline-flex items-center gap-1 text-zinc-500 hover:text-amber-700 font-medium"
                     >
                       <RefreshCw className="w-3 h-3" /> Rotate
                     </button>
                     <button
                       type="button"
                       onClick={() => void handleCopy(env.deploymentKey)}
-                      className="inline-flex items-center gap-1 text-[11px] font-mono text-emerald-700 hover:text-emerald-800 font-semibold"
+                      className="inline-flex items-center gap-1 font-mono text-zinc-900 hover:text-emerald-700 font-medium"
                     >
                       {copiedKey === env.deploymentKey ? (
                         <>
@@ -320,7 +310,7 @@ export const AppDetailsPage: React.FC = () => {
                     </button>
                   </div>
                 </div>
-                <div className="font-mono text-[11px] text-slate-600 bg-white p-2 rounded-lg border border-slate-200 truncate shadow-sm">
+                <div className="font-mono text-[11px] text-zinc-600 bg-white p-2 rounded-lg border border-zinc-200 truncate">
                   {env.deploymentKey}
                 </div>
               </div>
@@ -329,96 +319,136 @@ export const AppDetailsPage: React.FC = () => {
         </div>
       </div>
 
-      <div className="bg-white border border-slate-200 rounded-2xl p-6 shadow-sm">
+      <div className="bg-white border border-zinc-200/90 rounded-2xl p-4 sm:p-6">
         <div className="mb-4">
-          <h3 className="text-base font-bold text-slate-900 tracking-tight">Deployment History</h3>
-          <p className="text-xs text-slate-500 mt-0.5">
-            All over-the-air updates published to this application.
+          <h3 className="text-sm font-semibold text-zinc-950">Deployment History</h3>
+          <p className="text-xs text-zinc-500 mt-0.5">
+            All over-the-air updates published to {app.name}.
           </p>
         </div>
 
         {releases.length === 0 ? (
-          <div className="py-12 text-center text-slate-400 text-xs border border-dashed border-slate-200 rounded-xl">
+          <div className="py-10 text-center text-zinc-400 text-xs border border-dashed border-zinc-200 rounded-xl">
             No releases published to this app yet.
           </div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
-              <thead>
-                <tr className="border-b border-slate-200 text-slate-500 uppercase tracking-wider font-semibold bg-slate-50/50">
-                  <th className="py-2.5 px-3">File / Release</th>
-                  <th className="py-2.5 px-3">Environment</th>
-                  <th className="py-2.5 px-3">Target App Version</th>
-                  <th className="py-2.5 px-3">Platform</th>
-                  <th className="py-2.5 px-3">Rollout %</th>
-                  <th className="py-2.5 px-3">Status</th>
-                  <th className="py-2.5 px-3">Size</th>
-                  <th className="py-2.5 px-3">Downloads</th>
-                  <th className="py-2.5 px-3 text-right">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100 font-medium">
-                {releases.map((rel) => (
-                  <tr key={rel.id} className="hover:bg-slate-50/80 transition-colors">
-                    <td className="py-3 px-3">
-                      <div className="font-bold text-slate-900">{rel.bundleFileName}</div>
-                      <div className="text-[10px] text-slate-500 font-mono truncate max-w-xs">
-                        SHA: {rel.bundleHash.substring(0, 16)}...
-                      </div>
-                    </td>
-                    <td className="py-3 px-3 capitalize">
-                      <span className="px-2 py-0.5 rounded text-[11px] font-mono bg-slate-100 border border-slate-200 text-slate-700">
-                        {rel.environmentId}
-                      </span>
-                    </td>
-                    <td className="py-3 px-3 font-mono font-semibold text-emerald-700">
-                      {rel.targetAppVersion}
-                    </td>
-                    <td className="py-3 px-3 font-mono uppercase text-slate-600">
-                      {rel.platform}
-                    </td>
-                    <td className="py-3 px-3 font-mono">{rel.rolloutPercentage}%</td>
-                    <td className="py-3 px-3">
-                      {rel.status === 'active' && (
-                        <span className="text-[11px] px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200 font-semibold">
-                          Active
-                        </span>
-                      )}
-                      {rel.status === 'rolled_back' && (
-                        <span className="text-[11px] px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200 font-semibold">
-                          Rolled Back
-                        </span>
-                      )}
-                      {rel.status === 'disabled' && (
-                        <span className="text-[11px] px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 border border-slate-200">
-                          Disabled
-                        </span>
-                      )}
-                    </td>
-                    <td className="py-3 px-3 font-mono text-slate-600">
-                      {formatBytes(rel.bundleSize)}
-                    </td>
-                    <td className="py-3 px-3 font-mono font-semibold text-slate-900">
-                      {(rel.downloadCount || 0).toLocaleString()}
-                    </td>
-                    <td className="py-3 px-3 text-right">
-                      {rel.status === 'active' ? (
-                        <button
-                          type="button"
-                          onClick={() => void handleRollback(rel)}
-                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-rose-50 text-rose-700 hover:bg-rose-100 border border-rose-200 transition-all shadow-sm"
-                        >
-                          <RotateCcw className="w-3 h-3" /> Rollback
-                        </button>
-                      ) : (
-                        <span className="text-slate-400 text-[11px]">—</span>
-                      )}
-                    </td>
+          <>
+            <div className="hidden md:block overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead>
+                  <tr className="border-b border-zinc-100 text-zinc-400 font-medium">
+                    <th className="py-2.5 px-3">File / SHA</th>
+                    <th className="py-2.5 px-3">Channel</th>
+                    <th className="py-2.5 px-3">Target</th>
+                    <th className="py-2.5 px-3">OS</th>
+                    <th className="py-2.5 px-3">Rollout</th>
+                    <th className="py-2.5 px-3">Status</th>
+                    <th className="py-2.5 px-3">Size</th>
+                    <th className="py-2.5 px-3 text-right">Action</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody className="divide-y divide-zinc-100">
+                  {releases.map((rel) => (
+                    <tr key={rel.id} className="hover:bg-zinc-50/70 transition-colors">
+                      <td className="py-3 px-3">
+                        <div className="font-medium text-zinc-950">{rel.bundleFileName}</div>
+                        <div className="text-[10px] text-zinc-400 font-mono">
+                          {rel.bundleHash.substring(0, 16)}...
+                        </div>
+                      </td>
+                      <td className="py-3 px-3 capitalize font-mono text-zinc-700">
+                        {rel.environmentId}
+                      </td>
+                      <td className="py-3 px-3 font-mono font-medium text-emerald-700">
+                        {rel.targetAppVersion}
+                      </td>
+                      <td className="py-3 px-3 font-mono uppercase text-zinc-600">
+                        {rel.platform}
+                      </td>
+                      <td className="py-3 px-3 font-mono tabular-nums">
+                        {rel.rolloutPercentage}%
+                      </td>
+                      <td className="py-3 px-3">
+                        {rel.status === 'active' && (
+                          <span className="text-[11px] font-medium text-emerald-700">● Active</span>
+                        )}
+                        {rel.status === 'rolled_back' && (
+                          <span className="text-[11px] font-medium text-rose-600">
+                            ● Rolled Back
+                          </span>
+                        )}
+                        {rel.status === 'disabled' && (
+                          <span className="text-[11px] font-medium text-zinc-400">○ Paused</span>
+                        )}
+                      </td>
+                      <td className="py-3 px-3 font-mono text-zinc-500 tabular-nums">
+                        {formatBytes(rel.bundleSize)}
+                      </td>
+                      <td className="py-3 px-3 text-right">
+                        {rel.status === 'active' ? (
+                          <button
+                            type="button"
+                            onClick={() => void handleRollback(rel)}
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-medium text-rose-600 hover:bg-rose-50 border border-zinc-200 hover:border-rose-200 transition-colors"
+                          >
+                            <RotateCcw className="w-3 h-3" /> Rollback
+                          </button>
+                        ) : (
+                          <span className="text-zinc-300">—</span>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            <div className="md:hidden space-y-2.5">
+              {releases.map((rel) => (
+                <div
+                  key={rel.id}
+                  className="p-3.5 rounded-xl border border-zinc-200/80 bg-[#FAFAFA] space-y-2"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="text-xs font-semibold text-zinc-950 truncate">
+                        {rel.bundleFileName}
+                      </p>
+                      <p className="text-[10px] font-mono text-zinc-400">
+                        {rel.bundleHash.substring(0, 14)}...
+                      </p>
+                    </div>
+                    <span
+                      className={`text-[10px] font-medium shrink-0 ${
+                        rel.status === 'active'
+                          ? 'text-emerald-700'
+                          : rel.status === 'rolled_back'
+                          ? 'text-rose-600'
+                          : 'text-zinc-400'
+                      }`}
+                    >
+                      ● {rel.status === 'active' ? 'Active' : rel.status === 'rolled_back' ? 'Rolled Back' : 'Paused'}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between text-[11px] font-mono text-zinc-600">
+                    <span>
+                      {rel.environmentId} • {rel.platform.toUpperCase()} • {rel.targetAppVersion}
+                    </span>
+                    <span>{formatBytes(rel.bundleSize)}</span>
+                  </div>
+                  {rel.status === 'active' && (
+                    <button
+                      type="button"
+                      onClick={() => void handleRollback(rel)}
+                      className="w-full py-1.5 rounded-lg text-[11px] font-medium text-rose-600 bg-white border border-zinc-200 flex items-center justify-center gap-1"
+                    >
+                      <RotateCcw className="w-3 h-3" /> Rollback
+                    </button>
+                  )}
+                </div>
+              ))}
+            </div>
+          </>
         )}
       </div>
 
@@ -432,6 +462,6 @@ export const AppDetailsPage: React.FC = () => {
           void loadData();
         }}
       />
-    </div>
+    </PageTransition>
   );
 };

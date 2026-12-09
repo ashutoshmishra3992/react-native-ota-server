@@ -54,8 +54,9 @@
 
 | Capability | Description |
 | :--- | :--- |
-| **Modern Light-Theme Console** | Clean light-mode UI (`bg-slate-50` / `bg-white`), interactive Hero OTA Decision Engine, `Ctrl/Cmd+K` Command Palette, toast notifications, and accessible confirmation modals. |
-| **Multi-App & Environments** | Organize apps with `Development`, `Staging`, `Production`, or custom environments, computed lowercase reverse-DNS package suffixes, and atomic deployment key rotation. |
+| **Minimalist Animated Console** | Quiet light-mode UI (`#FAFAFA` / `#FFFFFF`), `motion/react` spring transitions (`reducedMotion="user"`), interactive Hero OTA Decision Engine, `Ctrl/Cmd+K` Command Palette, and toast/confirmation dialogs. |
+| **Mobile-First Responsive UX** | Mobile bottom navigation dock, slide-over drawer, mobile bottom-sheet modals, and adaptive card lists replacing dense tables on narrow viewports. |
+| **Multi-App & Environments** | Organize apps with `Development`, `Staging`, `Production`, or custom environments, smart package ID suggestion, reverse-DNS validation, and atomic key rotation. |
 | **In-Browser Bundle Inspection** | Computes SHA-256 checksums via Web Crypto API and inspects `.zip` bundle archives with `jszip` prior to upload. |
 | **Semver & Rollout Controls** | Live semver match preview in the release wizard, `1%–100%` staged rollout slider, mandatory reload flag, and pause/resume toggles. |
 | **Interactive OTA Simulator** | Tests real `/api/v1/updates/check` and `/api/v1/updates/report` flows with a request inspector, rollout-bucket feedback, and crash-rollback simulation. |
@@ -119,18 +120,19 @@ react-native-ota-server/
 │   │   └── utils/crypto.ts           # Key generation, SHA-256 hashing, rollout bucketing
 │   └── test/api.test.ts              # Supertest API & multi-tenant isolation tests
 ├── src/
-│   ├── App.tsx                       # Router + ErrorBoundary, Toast, Confirm, Auth providers
+│   ├── App.tsx                       # Router + MotionConfig + ErrorBoundary, Toast, Confirm, Auth providers
 │   ├── config/firebase.ts            # Firebase Web SDK initialization
 │   ├── context/AuthContext.tsx       # Firebase Auth & Local Sandbox mode context
 │   ├── components/
 │   │   ├── auth/ProtectedRoute.tsx
-│   │   ├── layout/                   # Navbar.tsx, Sidebar.tsx, DashboardLayout.tsx
-│   │   └── ui/                       # Modal, CodeBlock, CommandPalette, Toast, ConfirmDialog, ErrorBoundary
+│   │   ├── layout/                   # Navbar.tsx, Sidebar.tsx, DashboardLayout.tsx (desktop + mobile dock)
+│   │   ├── motion/                   # MotionPrimitives.tsx (spring transitions, stagger, page reveal)
+│   │   └── ui/                       # Modal (bottom-sheet on mobile), CodeBlock, CommandPalette, Toast, ConfirmDialog, ErrorBoundary
 │   ├── features/docs/docsContent.ts  # Single-source API & RN 0.76+ SDK snippets
 │   ├── pages/                        # LandingPage, LoginPage, DashboardOverview, AppsListPage,
 │   │                                 # AppDetailsPage, ReleasesListPage, NewReleaseModal,
-│   │                                 # CreateAppModal, RestApiDocsPage, SdkGuidePage,
-│   │                                 # PublicDocsPage, SimulatorPage
+│   │                                 # CreateAppModal (+ CreateAppModal.test.tsx), RestApiDocsPage,
+│   │                                 # SdkGuidePage, PublicDocsPage, SimulatorPage
 │   ├── services/                     # apiClient.ts, appsService.ts, releasesService.ts,
 │   │                                 # apiKeysService.ts, sandboxStore.ts
 │   └── utils/                        # bundleInspector.ts (JSZip), hash.ts (Web Crypto), formatters.ts

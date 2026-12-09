@@ -1,19 +1,21 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { AnimatePresence, motion } from 'motion/react';
 import type { AppModel } from '@shared/types';
 import {
-  Search,
-  Layers,
-  UploadCloud,
-  KeyRound,
-  BookOpen,
-  Radio,
-  LayoutDashboard,
-  Copy,
   ArrowRight,
+  BookOpen,
+  Copy,
+  KeyRound,
+  Layers,
+  LayoutDashboard,
+  Radio,
+  Search,
+  UploadCloud,
   X,
 } from 'lucide-react';
 import { useToast } from './ToastProvider';
+import { EASE_EXPO } from '../motion/MotionPrimitives';
 
 interface CommandPaletteProps {
   apps: AppModel[];
@@ -41,12 +43,6 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({ apps, isOpen, on
 
   useEffect(() => {
     const handleKey = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
-        e.preventDefault();
-        if (isOpen) {
-          onClose();
-        }
-      }
       if (e.key === 'Escape' && isOpen) {
         onClose();
       }
@@ -62,7 +58,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({ apps, isOpen, on
         title: 'Overview',
         subtitle: 'Dashboard metrics & recent deployments',
         category: 'Navigation',
-        icon: <LayoutDashboard className="w-4 h-4 text-emerald-600" />,
+        icon: <LayoutDashboard className="w-4 h-4 text-zinc-600" />,
         action: () => navigate('/dashboard'),
       },
       {
@@ -70,7 +66,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({ apps, isOpen, on
         title: 'Applications',
         subtitle: 'Manage apps, suffixes, and keys',
         category: 'Navigation',
-        icon: <Layers className="w-4 h-4 text-emerald-600" />,
+        icon: <Layers className="w-4 h-4 text-zinc-600" />,
         action: () => navigate('/dashboard/apps'),
       },
       {
@@ -78,7 +74,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({ apps, isOpen, on
         title: 'Releases & OTA',
         subtitle: 'Rollouts, downloads, and instant rollbacks',
         category: 'Navigation',
-        icon: <UploadCloud className="w-4 h-4 text-emerald-600" />,
+        icon: <UploadCloud className="w-4 h-4 text-zinc-600" />,
         action: () => navigate('/dashboard/releases'),
       },
       {
@@ -86,7 +82,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({ apps, isOpen, on
         title: 'REST API & Keys',
         subtitle: 'Generate CI/CD keys and view API reference',
         category: 'Navigation',
-        icon: <KeyRound className="w-4 h-4 text-emerald-600" />,
+        icon: <KeyRound className="w-4 h-4 text-zinc-600" />,
         action: () => navigate('/dashboard/api-keys'),
       },
       {
@@ -94,7 +90,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({ apps, isOpen, on
         title: 'React Native SDK Guide',
         subtitle: 'RN 0.76+ Bridgeless & Hermes integration',
         category: 'Navigation',
-        icon: <BookOpen className="w-4 h-4 text-emerald-600" />,
+        icon: <BookOpen className="w-4 h-4 text-zinc-600" />,
         action: () => navigate('/dashboard/sdk-guide'),
       },
       {
@@ -102,7 +98,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({ apps, isOpen, on
         title: 'Live Update Simulator',
         subtitle: 'Test update checks & telemetry payloads',
         category: 'Navigation',
-        icon: <Radio className="w-4 h-4 text-emerald-600" />,
+        icon: <Radio className="w-4 h-4 text-zinc-600" />,
         action: () => navigate('/dashboard/simulator'),
       },
     ];
@@ -112,7 +108,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({ apps, isOpen, on
       title: app.name,
       subtitle: `${app.basePackageName} • ${app.environments.length} environments`,
       category: 'Applications',
-      icon: <Layers className="w-4 h-4 text-teal-600" />,
+      icon: <Layers className="w-4 h-4 text-emerald-600" />,
       action: () => navigate(`/dashboard/apps/${app.id}`),
     }));
 
@@ -122,7 +118,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({ apps, isOpen, on
         title: `Copy ${app.name} (${env.name}) key`,
         subtitle: env.deploymentKey,
         category: 'Deployment Keys' as const,
-        icon: <Copy className="w-4 h-4 text-cyan-600" />,
+        icon: <Copy className="w-4 h-4 text-emerald-600" />,
         action: () => {
           void navigator.clipboard.writeText(env.deploymentKey);
           showToast(`Copied ${app.name} (${env.name}) deployment key`, 'success');
@@ -146,72 +142,86 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({ apps, isOpen, on
       .slice(0, 12);
   }, [items, query]);
 
-  if (!isOpen) return null;
-
   return (
-    <div
-      className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-sm flex items-start justify-center pt-20 px-4"
-      onClick={onClose}
-    >
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-label="Command palette"
-        className="w-full max-w-lg bg-white border border-slate-200 rounded-2xl shadow-2xl overflow-hidden animate-scale-in"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="flex items-center gap-2.5 px-4 py-3 border-b border-slate-200">
-          <Search className="w-4 h-4 text-slate-400 shrink-0" />
-          <input
-            type="text"
-            autoFocus
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Jump to page, app, or copy deployment key..."
-            className="w-full text-sm text-slate-900 placeholder-slate-400 focus:outline-none bg-transparent"
-          />
-          <button
-            type="button"
-            onClick={onClose}
-            className="p-1 rounded-md text-slate-400 hover:text-slate-600 hover:bg-slate-100"
-            aria-label="Close command palette"
+    <AnimatePresence>
+      {isOpen && (
+        <motion.div
+          key="cmd-backdrop"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.16 }}
+          className="fixed inset-0 z-50 bg-zinc-950/35 backdrop-blur-[2px] flex items-start justify-center pt-16 sm:pt-24 px-4"
+          onClick={onClose}
+        >
+          <motion.div
+            key="cmd-dialog"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Command palette"
+            initial={{ opacity: 0, y: -10, scale: 0.98 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: -8, scale: 0.98 }}
+            transition={{ duration: 0.2, ease: EASE_EXPO }}
+            className="w-full max-w-lg bg-white border border-zinc-200 rounded-2xl shadow-2xl shadow-zinc-950/10 overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
           >
-            <X className="w-4 h-4" />
-          </button>
-        </div>
-
-        <div className="max-h-80 overflow-y-auto divide-y divide-slate-100">
-          {filtered.length === 0 ? (
-            <p className="p-6 text-center text-xs text-slate-500">No matching commands.</p>
-          ) : (
-            filtered.map((item) => (
+            <div className="flex items-center gap-2.5 px-4 py-3 border-b border-zinc-100">
+              <Search className="w-4 h-4 text-zinc-400 shrink-0" />
+              <input
+                type="text"
+                autoFocus
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="Jump to page, app, or copy deployment key..."
+                className="w-full text-sm text-zinc-950 placeholder-zinc-400 focus:outline-none bg-transparent"
+              />
               <button
-                key={item.id}
                 type="button"
-                onClick={() => {
-                  item.action();
-                  onClose();
-                }}
-                className="w-full px-4 py-2.5 flex items-center justify-between gap-3 text-left hover:bg-slate-50 transition-colors"
+                onClick={onClose}
+                className="p-1 rounded-md text-zinc-400 hover:text-zinc-700 hover:bg-zinc-100"
+                aria-label="Close command palette"
               >
-                <div className="flex items-center gap-3 min-w-0">
-                  <div className="w-8 h-8 rounded-lg bg-slate-100 border border-slate-200 flex items-center justify-center shrink-0">
-                    {item.icon}
-                  </div>
-                  <div className="min-w-0">
-                    <p className="text-xs font-semibold text-slate-900 truncate">{item.title}</p>
-                    <p className="text-[11px] text-slate-500 font-mono truncate">{item.subtitle}</p>
-                  </div>
-                </div>
-                <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400 shrink-0 flex items-center gap-1">
-                  {item.category}
-                  <ArrowRight className="w-3 h-3" />
-                </span>
+                <X className="w-4 h-4" />
               </button>
-            ))
-          )}
-        </div>
-      </div>
-    </div>
+            </div>
+
+            <div className="max-h-80 overflow-y-auto divide-y divide-zinc-100">
+              {filtered.length === 0 ? (
+                <p className="p-6 text-center text-xs text-zinc-500">No matching commands.</p>
+              ) : (
+                filtered.map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => {
+                      item.action();
+                      onClose();
+                    }}
+                    className="w-full px-4 py-2.5 flex items-center justify-between gap-3 text-left hover:bg-zinc-50 transition-colors"
+                  >
+                    <div className="flex items-center gap-3 min-w-0">
+                      <div className="w-8 h-8 rounded-lg bg-zinc-50 border border-zinc-200/80 flex items-center justify-center shrink-0">
+                        {item.icon}
+                      </div>
+                      <div className="min-w-0">
+                        <p className="text-xs font-medium text-zinc-900 truncate">{item.title}</p>
+                        <p className="text-[11px] text-zinc-500 font-mono truncate">
+                          {item.subtitle}
+                        </p>
+                      </div>
+                    </div>
+                    <span className="text-[10px] font-medium text-zinc-400 shrink-0 flex items-center gap-1">
+                      {item.category}
+                      <ArrowRight className="w-3 h-3" />
+                    </span>
+                  </button>
+                ))
+              )}
+            </div>
+          </motion.div>
+        </motion.div>
+      )}
+    </AnimatePresence>
   );
 };

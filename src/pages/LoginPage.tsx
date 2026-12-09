@@ -1,10 +1,15 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { AnimatePresence, motion } from 'motion/react';
 import { Eye, EyeOff, Loader2, Lock, Mail, Zap } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { EASE_EXPO } from '../components/motion/MotionPrimitives';
 
 function mapFirebaseAuthError(err: unknown): string {
-  const code = typeof err === 'object' && err !== null && 'code' in err ? String((err as { code: unknown }).code) : '';
+  const code =
+    typeof err === 'object' && err !== null && 'code' in err
+      ? String((err as { code: unknown }).code)
+      : '';
   switch (code) {
     case 'auth/operation-not-allowed':
       return 'Email/Password sign-in is not enabled in Firebase Console.';
@@ -99,44 +104,52 @@ export const LoginPage: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 flex items-center justify-center p-4 relative overflow-hidden">
-      <div className="absolute inset-0 bg-[radial-gradient(circle_at_50%_30%,rgba(16,185,129,0.08),transparent_70%)]" />
-
-      <div className="w-full max-w-md relative z-10">
-        <div className="text-center mb-8">
-          <Link to="/" className="inline-flex items-center gap-2.5 mb-3 group">
-            <div className="w-10 h-10 rounded-xl bg-emerald-600 flex items-center justify-center shadow-lg shadow-emerald-600/20 group-hover:scale-105 transition-transform">
-              <Zap className="w-5 h-5 text-white fill-white" />
+    <div className="min-h-screen bg-[#FAFAFA] flex items-center justify-center p-4">
+      <motion.div
+        initial={{ opacity: 0, y: 12 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.3, ease: EASE_EXPO }}
+        className="w-full max-w-sm"
+      >
+        <div className="text-center mb-6">
+          <Link to="/" className="inline-flex items-center gap-2 mb-3">
+            <div className="w-8 h-8 rounded-lg bg-zinc-950 flex items-center justify-center">
+              <Zap className="w-4 h-4 text-white fill-white" />
             </div>
-            <span className="font-extrabold text-2xl tracking-tight text-slate-900">AirOTA</span>
+            <span className="font-semibold text-base tracking-tight text-zinc-950">AirOTA</span>
           </Link>
-          <h2 className="text-2xl font-bold text-slate-900 tracking-tight">
+          <h2 className="text-xl font-bold text-zinc-950 tracking-tight">
             {isSignUp ? 'Create your AirOTA account' : 'Sign in to AirOTA Dashboard'}
           </h2>
-          <p className="text-xs text-slate-500 mt-1">
+          <p className="text-xs text-zinc-500 mt-1">
             Over-the-air deployment hub for React Native
           </p>
         </div>
 
-        <div className="bg-white border border-slate-200 rounded-3xl p-6 sm:p-8 shadow-xl">
+        <div className="bg-white border border-zinc-200/90 rounded-2xl p-6 shadow-sm">
           {isSandboxMode && (
-            <div className="mb-5 p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs leading-relaxed">
-              Firebase credentials are not configured. Signing in opens Local Sandbox mode in this browser.
+            <div className="mb-4 p-3 rounded-xl bg-amber-50 border border-amber-200/80 text-amber-900 text-xs leading-relaxed">
+              Local Sandbox mode — credentials persist in browser storage only.
             </div>
           )}
 
-          {error && (
-            <div
-              role="alert"
-              className="mb-5 p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs leading-relaxed animate-fade-in"
-            >
-              {error}
-            </div>
-          )}
+          <AnimatePresence>
+            {error && (
+              <motion.div
+                role="alert"
+                initial={{ opacity: 0, height: 0 }}
+                animate={{ opacity: 1, height: 'auto' }}
+                exit={{ opacity: 0, height: 0 }}
+                className="mb-4 p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs overflow-hidden"
+              >
+                {error}
+              </motion.div>
+            )}
+          </AnimatePresence>
 
-          <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
+          <form onSubmit={(e) => void handleSubmit(e)} className="space-y-3.5">
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+              <label className="block text-xs font-medium text-zinc-700 mb-1">
                 Email Address
               </label>
               <div className="relative">
@@ -147,16 +160,16 @@ export const LoginPage: React.FC = () => {
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="alex@company.com"
-                  className="w-full bg-slate-50 hover:bg-white border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 pl-10 transition-all"
+                  className="w-full bg-zinc-50 focus:bg-white border border-zinc-200 rounded-xl px-3.5 py-2 text-sm text-zinc-950 placeholder-zinc-400 focus:outline-none focus:border-zinc-900 pl-9 transition-colors"
                 />
-                <Mail className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                <Mail className="w-4 h-4 text-zinc-400 absolute left-3 top-1/2 -translate-y-1/2" />
               </div>
             </div>
 
             <div>
-              <div className="flex items-center justify-between mb-1.5">
-                <label className="block text-xs font-semibold text-slate-700">Password</label>
-                {isSignUp && <span className="text-[11px] text-slate-400">Min. 6 chars</span>}
+              <div className="flex items-center justify-between mb-1">
+                <label className="block text-xs font-medium text-zinc-700">Password</label>
+                {isSignUp && <span className="text-[11px] text-zinc-400">Min. 6 chars</span>}
               </div>
               <div className="relative">
                 <input
@@ -166,13 +179,13 @@ export const LoginPage: React.FC = () => {
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="••••••••"
-                  className="w-full bg-slate-50 hover:bg-white border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 pl-10 pr-10 transition-all"
+                  className="w-full bg-zinc-50 focus:bg-white border border-zinc-200 rounded-xl px-3.5 py-2 text-sm text-zinc-950 placeholder-zinc-400 focus:outline-none focus:border-zinc-900 pl-9 pr-9 transition-colors"
                 />
-                <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                <Lock className="w-4 h-4 text-zinc-400 absolute left-3 top-1/2 -translate-y-1/2" />
                 <button
                   type="button"
                   onClick={() => setShowPassword((v) => !v)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 transition-colors p-1"
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-zinc-700 p-1"
                   title={showPassword ? 'Hide password' : 'Show password'}
                   aria-label={showPassword ? 'Hide password' : 'Show password'}
                 >
@@ -181,52 +194,60 @@ export const LoginPage: React.FC = () => {
               </div>
             </div>
 
-            {isSignUp && (
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-                  Confirm Password
-                </label>
-                <div className="relative">
-                  <input
-                    type={showPassword ? 'text' : 'password'}
-                    required
-                    autoComplete="new-password"
-                    value={confirmPassword}
-                    onChange={(e) => setConfirmPassword(e.target.value)}
-                    placeholder="••••••••"
-                    className="w-full bg-slate-50 hover:bg-white border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 pl-10 transition-all"
-                  />
-                  <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-                </div>
-              </div>
-            )}
+            <AnimatePresence initial={false}>
+              {isSignUp && (
+                <motion.div
+                  initial={{ opacity: 0, height: 0 }}
+                  animate={{ opacity: 1, height: 'auto' }}
+                  exit={{ opacity: 0, height: 0 }}
+                  transition={{ duration: 0.18, ease: EASE_EXPO }}
+                  className="overflow-hidden"
+                >
+                  <label className="block text-xs font-medium text-zinc-700 mb-1">
+                    Confirm Password
+                  </label>
+                  <div className="relative">
+                    <input
+                      type={showPassword ? 'text' : 'password'}
+                      required
+                      autoComplete="new-password"
+                      value={confirmPassword}
+                      onChange={(e) => setConfirmPassword(e.target.value)}
+                      placeholder="••••••••"
+                      className="w-full bg-zinc-50 focus:bg-white border border-zinc-200 rounded-xl px-3.5 py-2 text-sm text-zinc-950 placeholder-zinc-400 focus:outline-none focus:border-zinc-900 pl-9 transition-colors"
+                    />
+                    <Lock className="w-4 h-4 text-zinc-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                  </div>
+                </motion.div>
+              )}
+            </AnimatePresence>
 
             <button
               type="submit"
               disabled={submitting}
-              className="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-sm transition-all shadow-md shadow-emerald-600/20 disabled:opacity-50 flex items-center justify-center gap-2"
+              className="w-full py-2.5 rounded-xl bg-zinc-950 hover:bg-zinc-800 text-white font-medium text-xs transition-colors disabled:opacity-50 flex items-center justify-center gap-2"
             >
-              {submitting && <Loader2 className="w-4 h-4 animate-spin" />}
+              {submitting && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
               {isSignUp ? 'Create Account' : 'Sign In'}
             </button>
           </form>
 
-          <div className="my-5 flex items-center gap-3">
-            <div className="flex-1 h-px bg-slate-200" />
-            <span className="text-[11px] font-medium text-slate-400 uppercase">or</span>
-            <div className="flex-1 h-px bg-slate-200" />
+          <div className="my-4 flex items-center gap-3">
+            <div className="flex-1 h-px bg-zinc-200" />
+            <span className="text-[10px] font-medium text-zinc-400 uppercase">or</span>
+            <div className="flex-1 h-px bg-zinc-200" />
           </div>
 
           <button
             type="button"
             disabled={submitting || isSandboxMode}
             onClick={() => void handleGoogleSignIn()}
-            className="w-full py-2.5 rounded-xl bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 font-semibold text-xs transition-all flex items-center justify-center gap-2 shadow-sm disabled:opacity-50"
+            className="w-full py-2 rounded-xl bg-white hover:bg-zinc-50 border border-zinc-200 text-zinc-700 font-medium text-xs transition-colors disabled:opacity-50"
           >
             Sign In with Google
           </button>
 
-          <p className="mt-6 text-center text-xs text-slate-500">
+          <p className="mt-5 text-center text-xs text-zinc-500">
             {isSignUp ? 'Already have an account?' : "Don't have an account yet?"}{' '}
             <button
               type="button"
@@ -234,13 +255,13 @@ export const LoginPage: React.FC = () => {
                 setError(null);
                 setIsSignUp((v) => !v);
               }}
-              className="font-bold text-emerald-700 hover:text-emerald-800 hover:underline"
+              className="font-semibold text-zinc-950 hover:underline"
             >
               {isSignUp ? 'Sign In' : 'Create one'}
             </button>
           </p>
         </div>
-      </div>
+      </motion.div>
     </div>
   );
 };

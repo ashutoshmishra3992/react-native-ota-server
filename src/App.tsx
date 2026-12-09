@@ -1,5 +1,6 @@
 import React from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { MotionConfig } from 'motion/react';
 import { AuthProvider } from './context/AuthContext';
 import { ProtectedRoute } from './components/auth/ProtectedRoute';
 import { ErrorBoundary } from './components/ui/ErrorBoundary';
@@ -19,43 +20,45 @@ import { SimulatorPage } from './pages/SimulatorPage';
 
 export const App: React.FC = () => {
   return (
-    <ErrorBoundary>
-      <ToastProvider>
-        <ConfirmDialogProvider>
-          <AuthProvider>
-            <BrowserRouter>
-              <Routes>
-                <Route path="/" element={<LandingPage />} />
-                <Route path="/login" element={<LoginPage />} />
-                <Route path="/signup" element={<LoginPage />} />
-                <Route path="/docs" element={<PublicDocsPage />} />
-                <Route path="/api-docs" element={<PublicDocsPage defaultTab="api" />} />
-                <Route path="/sdk-docs" element={<PublicDocsPage defaultTab="sdk" />} />
+    <MotionConfig reducedMotion="user">
+      <ErrorBoundary>
+        <ToastProvider>
+          <ConfirmDialogProvider>
+            <AuthProvider>
+              <BrowserRouter>
+                <Routes>
+                  <Route path="/" element={<LandingPage />} />
+                  <Route path="/login" element={<LoginPage />} />
+                  <Route path="/signup" element={<LoginPage />} />
+                  <Route path="/docs" element={<PublicDocsPage />} />
+                  <Route path="/api-docs" element={<PublicDocsPage defaultTab="api" />} />
+                  <Route path="/sdk-docs" element={<PublicDocsPage defaultTab="sdk" />} />
 
-                <Route
-                  path="/dashboard"
-                  element={
-                    <ProtectedRoute>
-                      <DashboardLayout />
-                    </ProtectedRoute>
-                  }
-                >
-                  <Route index element={<DashboardOverview />} />
-                  <Route path="apps" element={<AppsListPage />} />
-                  <Route path="apps/:appId" element={<AppDetailsPage />} />
-                  <Route path="releases" element={<ReleasesListPage />} />
-                  <Route path="api-keys" element={<RestApiDocsPage />} />
-                  <Route path="sdk-guide" element={<SdkGuidePage />} />
-                  <Route path="simulator" element={<SimulatorPage />} />
-                </Route>
+                  <Route
+                    path="/dashboard"
+                    element={
+                      <ProtectedRoute>
+                        <DashboardLayout />
+                      </ProtectedRoute>
+                    }
+                  >
+                    <Route index element={<DashboardOverview />} />
+                    <Route path="apps" element={<AppsListPage />} />
+                    <Route path="apps/:appId" element={<AppDetailsPage />} />
+                    <Route path="releases" element={<ReleasesListPage />} />
+                    <Route path="api-keys" element={<RestApiDocsPage />} />
+                    <Route path="sdk-guide" element={<SdkGuidePage />} />
+                    <Route path="simulator" element={<SimulatorPage />} />
+                  </Route>
 
-                <Route path="*" element={<Navigate to="/" replace />} />
-              </Routes>
-            </BrowserRouter>
-          </AuthProvider>
-        </ConfirmDialogProvider>
-      </ToastProvider>
-    </ErrorBoundary>
+                  <Route path="*" element={<Navigate to="/" replace />} />
+                </Routes>
+              </BrowserRouter>
+            </AuthProvider>
+          </ConfirmDialogProvider>
+        </ToastProvider>
+      </ErrorBoundary>
+    </MotionConfig>
   );
 };
 
